@@ -177,3 +177,19 @@ button:active{transform:scale(.96)}
  #capsule{background:rgba(255,255,255,.08)}#capsule-settings{color:rgba(238,243,248,.66)}
  .float-card{background:rgba(28,32,40,.88);color:#eef3f8}.float-card p{color:rgba(238,243,248,.66)}
 }
+
+/* Fix from laptop screenshot 2026-12-18: no overlapping badges, light glass always */
+#screen-state,#mic-indicator,#meter{display:none!important}
+#control{width:262px;padding:14px 16px 12px;background:rgba(255,255,255,.78)!important;border-color:rgba(20,35,55,.08)!important;color:#1c2b3a}
+#cloud-button{width:56px;height:56px}
+#cloud-button svg{width:50px;height:50px}
+#handle{margin:6px 0 10px}
+#orb-status{color:#1c2b3a!important;font-size:18px}
+#orb-detail{color:rgba(28,43,58,.58)!important;max-width:220px}
+#capsule{background:rgba(255,255,255,.88)!important;color:#1c2b3a!important;height:38px}
+#command{color:#1c2b3a!important}
+#command::placeholder{color:rgba(28,43,58,.45)!important}
+#orb-actions button{border-radius:0;background:none!important}
+#capsule-settings{color:rgba(28,43,58,.62)!important}
+.float-card{background:rgba(255,255,255,.9)!important;color:#1c2b3a!important}
+.float-card p{color:rgba(28,43,58,.66)!important}
