@@ -527,8 +527,9 @@ fn pill_size(window: tauri::WebviewWindow, height: u32, sheet: bool) -> Result<(
     if let Ok(Some(mon)) = window.current_monitor() {
         let a = mon.work_area();
         h = h.min(a.size.height as f64/scale - 16.0);
-        left = left.clamp(a.position.x, (a.position.x + a.size.width as i32 - (width*scale) as i32).max(a.position.x));
-        top = top.clamp(a.position.y, (a.position.y + a.size.height as i32 - (h*scale) as i32).max(a.position.y));
+        // Always centred horizontally on screen, near the top.
+        left = a.position.x + (a.size.width as i32 - (width*scale) as i32)/2;
+        top = a.position.y + 12;
     }
     window.set_size(tauri::LogicalSize::new(width,h)).map_err(|e|e.to_string())?;
     window.set_position(tauri::PhysicalPosition::new(left,top)).map_err(|e|e.to_string())
