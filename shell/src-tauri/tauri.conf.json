@@ -12,7 +12,8 @@
     "alwaysOnTop": true,
     "resizable": false,
     "shadow": false,
-    "visible": false
+    "visible": false,
+    "backgroundColor": "#00000000"
    }
   ],
   "withGlobalTauri": true
