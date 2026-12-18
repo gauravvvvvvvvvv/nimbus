@@ -284,3 +284,11 @@ body.revolvers-open #orb-actions button{opacity:1;pointer-events:auto;scale:1}
  text-shadow:0 1px 6px rgba(255,255,255,.9),0 0 2px rgba(255,255,255,.9)}
 body.on-dark #orb-status{color:#f5f5f7;text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.9)}
 #end-control{left:100px;top:112px}
+/* Status text: centred, auto-inverts against whatever is behind it */
+#orb-status{text-align:center;color:#fff!important;mix-blend-mode:difference;
+ text-shadow:none!important}
+body.on-dark #orb-status{color:#fff!important;text-shadow:none!important}
+/* Wider fixed orbit so icons never touch the orb */
+#microphone{left:18px;top:27px}
+#capsule-settings{left:182px;top:27px}
+#end-control{left:100px;top:122px}
