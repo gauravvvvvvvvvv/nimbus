@@ -15,6 +15,7 @@
     <button id="microphone" title="Start live voice and screen control" aria-label="Start live voice and screen control">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/><path id="muteline" d="M3 3l18 18"/></svg>
     </button>
+    <button id="capsule-settings" title="Settings: models, voice, safety, remote" aria-label="Settings">&#9881;</button>
     <button id="end-control" title="Stop and end session (Esc twice)" aria-label="Stop and end session"><span></span></button>
   </div>
   <button id="cloud-button" aria-label="Nimbus menu" title="Nimbus menu · Models, screen, and history">
@@ -160,7 +161,7 @@
       <button data-pane="safety"><span class="pane-icon amber">&#128737;</span>Safety</button>
       <button data-pane="shortcuts"><span class="pane-icon grey">&#8984;</span>Shortcuts</button>
       <button data-pane="privacy"><span class="pane-icon green">&#128274;</span>Privacy</button>
-      <button hidden data-pane="remote"><span class="pane-icon blue">&#128241;</span>Remote</button>
+      <button data-pane="remote"><span class="pane-icon blue">&#128241;</span>Remote</button>
       <button data-pane="doctor"><span class="pane-icon green">&#10010;</span>Doctor</button>
       <button data-pane="about"><span class="pane-icon grey">i</span>About</button>
     </nav>
@@ -210,7 +211,7 @@
     </div>
 
     <div class="pane" data-pane-body="voice">
-      <div hidden>
+      <div>
       <h3 class="form-head">Live</h3>
       <div class="form-card">
         <p class="fineprint">Live is the always-on voice + screen session: talk, it acts mid-sentence, talk over it to barge in. It needs a realtime model; Muse plans delegated jobs behind it.</p>
@@ -234,7 +235,15 @@
         <label class="check-row"><span>Agent voice in Live</span>
           <span class="switch small"><input type="checkbox" id="set-live-speak"><span class="track"></span></span></label>
       </div>
-      </div><h3 class="form-head">Push to talk</h3>
+      </div><h3 class="form-head">Microphone</h3>
+      <div class="form-card">
+        <label class="field-label" for="mic-device">Input device</label>
+        <select id="mic-device" class="text-field"><option value="">Windows default</option></select>
+        <div class="row wrap"><button id="mic-test" class="secondary-btn">Test microphone</button>
+        <meter id="mic-level" min="0" max="100" value="0" style="flex:1"></meter></div>
+        <p id="mic-status" class="fineprint">If no level moves: Windows Settings &gt; Privacy &gt; Microphone, allow desktop apps, then pick the right input device.</p>
+      </div>
+      <h3 class="form-head">Push to talk</h3>
       <div class="form-card">
         <label class="field-label" for="set-stt">Speech to text</label>
         <select id="set-stt" class="text-field">
@@ -283,13 +292,16 @@
         <div id="picker-other" class="form-card hidden">
           <label for="set-provider">Service</label>
           <select id="set-provider" class="text-field">
-            <option value="openai">OpenAI API</option><option value="anthropic">Anthropic</option>
+            <option value="openai">OpenAI API</option><option value="claude">Claude (sign in)</option><option value="anthropic">Anthropic API key</option>
             <option value="gemini">Google Gemini</option><option value="local">On this PC</option>
             <option value="custom">Custom server</option><option value="openrouter">OpenRouter</option>
             <option value="deepseek">DeepSeek</option><option value="demo">Offline demo</option>
           </select>
           <div id="server-field"><label for="set-base-url">Server address</label>
             <input id="set-base-url" class="text-field" autocomplete="off"></div>
+          <div id="claude-field" hidden><label for="claude-code">Claude sign-in code</label>
+            <input id="claude-code" class="text-field" autocomplete="off" placeholder="Paste code from browser">
+            <small>Connect opens Claude sign-in; paste the code it shows, then Connect again.</small></div>
           <div id="key-field"><label for="set-api-key">API key</label>
             <input id="set-api-key" class="text-field" type="password" autocomplete="off" placeholder="Paste your key">
             <small>Saved in Windows Credential Manager.</small></div>

@@ -411,7 +411,12 @@ async function pollVoice(){
       for(const [kind,words] of s.events){
         if(kind!=="command"){if(!activeTurn)message(words,1300);continue;}
         if(/^(stop|stop listening|end session|cancel task)[.!]?$/i.test(words.trim())){await endControl();break;}
-        if(!$("confirm-pill").classList.contains("hidden") || document.body.classList.contains("sheet-open")) continue;
+        if(!$("confirm-pill").classList.contains("hidden")){
+          if(/^(yes|yeah|allow|confirm|ok|okay|do it)[.!]?$/i.test(words.trim()))$("confirm-now").click();
+          else if(/^(no|nope|cancel|deny|dont|don't)[.!]?$/i.test(words.trim()))$("confirm-cancel").click();
+          continue;
+        }
+        if(document.body.classList.contains("sheet-open")) continue;
         if(activeTurn){message("Say “stop” to interrupt the current task.");continue;}
         sendTask(words);
       }
@@ -438,6 +443,7 @@ function bindControl(){
   $("menu-model").onclick=openModels;
   $("menu-history").onclick=()=>showView("history");
   $("menu-settings").onclick=()=>{showView("settings");showPane("general");};
+  $("capsule-settings").onclick=()=>{showView("settings");showPane("general");};
   $("menu-quit").onclick=async()=>{await endControl();shell("quit_nimbus");};
   $("command").onkeydown=e=>{
     if(e.key==="Enter"&&!e.isComposing&&!activeTurn){
@@ -544,7 +550,7 @@ async function submitPlan() {
 // may refuse browser calls, which is reported plainly.
 const PROVIDERS = {
   muse:{label:"Muse"},chatgpt:{label:"ChatGPT"},openai:{label:"OpenAI API"},
-  anthropic:{label:"Anthropic"},gemini:{label:"Gemini"},local:{label:"Local"},
+  anthropic:{label:"Anthropic"},claude:{label:"Claude"},gemini:{label:"Gemini"},local:{label:"Local"},
   custom:{label:"Custom server"},openrouter:{label:"OpenRouter"},
   deepseek:{label:"DeepSeek"},demo:{label:"Offline demo"}
 };
@@ -572,7 +578,8 @@ function chooseSource(id) {
   if (more) $("set-provider").value=id;
   $("picker-muse").classList.toggle("hidden",id!=="muse");
   $("picker-other").classList.toggle("hidden",!more);
-  $("key-field").hidden=["local","demo"].includes(id);
+  $("key-field").hidden=["local","demo","claude"].includes(id);
+  $("claude-field").hidden=id!=="claude";
   $("server-field").hidden=!["local","custom"].includes(id);
   $("set-api-key").value="";
   $("set-base-url").value=id===settings.provider && settings.baseUrl ? settings.baseUrl :
@@ -616,6 +623,17 @@ function bindPicker() {
     const message=$("model-message");
     message.textContent="Connecting…";
     try {
+      if (provider==="claude" && action==="save" && !model) {
+        const code=$("claude-code").value.trim();
+        if (!code) {
+          const login=await api("/muse/login/claude/start",{},15000);
+          if (!login.ok) throw Error("Claude sign-in did not start.");
+          message.textContent="Finish signing in in your browser, paste the code here, then Connect again.";
+          busy=false; controls.forEach(x=>x.disabled=false); return;
+        }
+        await api("/muse/login/claude/complete",{code},30000);
+        $("claude-code").value="";
+      }
       if (provider==="chatgpt" && action==="save" && !model && !$("connect-service").dataset.reuse) {
         const login = await api("/muse/login/chatgpt/start",{},15000);
         if (!login.ok) throw Error("Browser sign-in did not start. Please try again.");
@@ -766,7 +784,7 @@ function bindSettings() {
 let confirmTimer = null;
 function showConfirm(text, onAnswer, seconds = 30) {
   const pill = $("confirm-pill");
-  $("confirm-text").textContent = text;
+  $("confirm-text").textContent = text + "  (say yes or no)";
   $("confirm-now").textContent = "Allow";
   closeExtras();pill.classList.remove("hidden");sizeBar();
   setCompanion("paused");
@@ -1122,7 +1140,7 @@ function showPane(name) {
     p.classList.toggle("active", p.dataset.paneBody === name));
   $("settings-title").textContent =
     name[0].toUpperCase() + name.slice(1);
-  $("settings-nav").hidden = name==="models";
+  $("settings-nav").hidden = false;
   if (name === "doctor") runDoctor();
 }
 function init() {
@@ -1236,7 +1254,7 @@ function init() {
   $("history-clear").onclick = () => { history = []; saveHistory(); renderHistory(); };
   $("doctor-run").onclick = runDoctor;
 
-  bindSettings();
+  bindSettings(); bindMicTest();
   bindLive();
   bindControl();
 
@@ -1249,3 +1267,41 @@ function init() {
 
 }
 init();
+
+// ---- microphone test (device picker + level meter) -------------------
+async function bindMicTest(){
+  const sel=$("mic-device"); if(!sel) return;
+  sel.value=settings.micDevice||"";
+  sel.onchange=()=>{settings.micDevice=sel.value;saveSettings();};
+  try{
+    const devs=await navigator.mediaDevices.enumerateDevices();
+    for(const d of devs.filter(d=>d.kind==="audioinput"&&d.deviceId))
+      sel.appendChild(new Option(d.label||"Microphone",d.deviceId));
+    sel.value=settings.micDevice||"";
+  }catch{}
+  $("mic-test").onclick=async()=>{
+    const st=$("mic-status");
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:
+        sel.value?{deviceId:{exact:sel.value}}:true});
+      st.textContent="Listening, speak now. Level should move.";
+      const ctx=new AudioContext(), an=ctx.createAnalyser();
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf=new Uint8Array(an.frequencyBinCount), t0=Date.now();
+      const tick=()=>{ an.getByteTimeDomainData(buf);
+        const peak=Math.max(...buf.map(v=>Math.abs(v-128)))/128;
+        $("mic-level").value=Math.round(peak*100);
+        if(Date.now()-t0<8000) requestAnimationFrame(tick);
+        else { stream.getTracks().forEach(t=>t.stop()); ctx.close();
+          $("mic-level").value=0; st.textContent="Mic test done. No movement means wrong device or Windows mic privacy is off."; } };
+      tick();
+      const devs=await navigator.mediaDevices.enumerateDevices();
+      const cur=sel.value; sel.length=1;
+      for(const d of devs.filter(d=>d.kind==="audioinput"&&d.deviceId))
+        sel.appendChild(new Option(d.label||"Microphone",d.deviceId));
+      sel.value=cur;
+    }catch(e){
+      st.textContent="Microphone blocked: "+e.name+". Windows Settings > Privacy > Microphone: allow desktop apps, then retry.";
+    }
+  };
+}

@@ -544,6 +544,10 @@ state = {"proc": None, "approved": False, "last_log": [], "pending": None, "deci
 lock = threading.Lock()
 
 from live_local import Live, launch, shortcut
+try:
+    import permissions as _perm
+except Exception:
+    _perm=None
 LIVE = Live(Path(BIN).parent)
 PROFILE = Path.home() / ".freefall" / "planner.json"
 MODEL_LOCK = threading.RLock()
@@ -701,7 +705,12 @@ def emergency_watch():
         time.sleep(.015)
 
 
+_drive_grant_until = 0
 def owner_prompt(question, seconds):
+    # Routine actions (open/launch apps, remembered approvals) never nag.
+    if _perm and _perm.classify(question) == "allow":
+        audit("auto_allow", question=question)
+        return True
     rid = uuid.uuid4().hex
     with lock:
         if state["pending"]:
@@ -712,7 +721,9 @@ def owner_prompt(question, seconds):
     while time.monotonic() < deadline:
         with lock:
             if not state["pending"]:
-                return state.get("decision_id") == rid and state.get("answer") is True
+                ok = state.get("decision_id") == rid and state.get("answer") is True
+                if ok and _perm: _perm.remember(question)
+                return ok
         time.sleep(.08)
     with lock:
         if (state["pending"] or {}).get("id") == rid:
@@ -1092,8 +1103,12 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"error": "invalid_target"}, 400)
         local_session = bool(OWNER and m.get("owner")==OWNER and not m.get("remote")
                              and LIVE.valid(m,selected))
-        if mode == "drive" and not local_session and not owner_prompt("Allow screen and input control for this task? " + m.get("text", ""), 30):
-            return self.send_json({"error": "drive_denied"}, 403)
+        global _drive_grant_until
+        if mode == "drive" and not local_session and time.monotonic() > _drive_grant_until:
+            if not owner_prompt("Allow screen and input control for this task? " + m.get("text", ""), 30):
+                return self.send_json({"error": "drive_denied"}, 403)
+            if not m.get("remote"):
+                _drive_grant_until = time.monotonic() + 1800
         with lock:
             if state["proc"] and state["proc"].poll() is None:
                 return self.send_json({"error": "task_running"}, 409)

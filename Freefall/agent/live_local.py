@@ -135,7 +135,12 @@ class Live:
                     return
 
     def microphone(self):
-        proc=self.spawn("mic",[self.folder/"NimbusVoice.exe"])
+        exe=self.folder/"NimbusVoice.exe"
+        if not exe.exists():
+            raise RuntimeError("Microphone helper NimbusVoice.exe is missing beside the app. "
+                "Rebuild/reinstall Nimbus (assemble.py compiles voice/NimbusVoice.cs).")
+        device=os.environ.get("NIMBUS_MIC_DEVICE","")
+        proc=self.spawn("mic",[exe]+([device] if device else []))
         threading.Thread(target=self.listen,args=(proc,),daemon=True).start()
 
     def listen(self,proc):

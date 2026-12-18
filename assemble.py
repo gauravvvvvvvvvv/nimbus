@@ -17,7 +17,7 @@ shutil.copytree("brainlib",py/"Lib/site-packages",dirs_exist_ok=True)
 (root/"bin").mkdir(exist_ok=True)
 shutil.copy("repo/clients/target/release/freefall-windows.exe",root/"bin")
 shutil.copytree("shell/src-tauri/agent",root/"agent",dirs_exist_ok=True)
-for name in ("muse_agent.py","relay_agent.py","e2e.py"):
+for name in ("muse_agent.py","relay_agent.py","e2e.py","permissions.py","live_local.py"):
  shutil.copy("relay-prototype/"+name,root/"agent")
  shutil.copy("relay-prototype/"+name,"shell/src-tauri/agent")
 shutil.copy("shell/src-tauri/target/release/freefall-windows-shell.exe",root/"Nimbus.exe")
@@ -29,3 +29,14 @@ with zipfile.ZipFile("Muse.pyz","w",zipfile.ZIP_DEFLATED) as z:
  for f in vendor.rglob("*"):
   if f.is_file() and (f.suffix==".py" or "LICENSE" in f.name):
    z.write(f,str(f.relative_to(vendor)))
+
+# Microphone helper: compile System.Speech helper, fail loudly if missing.
+import subprocess, glob
+csc = sorted(glob.glob(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"))
+if not csc:
+    raise SystemExit("csc.exe not found: cannot build NimbusVoice.exe (mic helper)")
+subprocess.run([csc[0],"/nologo","/target:exe",
+  "/reference:System.Speech.dll",
+  "/out:"+str(root/"agent"/"NimbusVoice.exe"),"voice/NimbusVoice.cs"],check=True)
+shutil.copy(root/"agent"/"NimbusVoice.exe","shell/src-tauri/agent/NimbusVoice.exe")
+print("NimbusVoice.exe built")

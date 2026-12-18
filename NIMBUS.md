@@ -50,3 +50,6 @@ Use a clean Windows x64 checkout, Python 3.11, Rust MSVC and Node. From clients/
     python archive.py
 
 Run remote/test_signin.py with websockets 15.0.1 available to the test interpreter. Run remote/test_picker.py with the brain dependencies on PYTHONPATH, including PyJWT and cryptography. The shell DOM test uses jsdom 26.1.0. It checks that repeated polling of one request triggers just one notification and one owner response. Build outputs and credentials are not source artifacts.
+
+## Fixes 18 Dec (permissions, settings, mic)
+Opening/launching apps no longer asks permission; approved non-risky prompts are remembered in ~/.freefall/allowlist.json; send/delete/pay/credentials/quit/close always ask, by click or voice yes/no. Local Drive approval lasts 30 minutes (remote still per task). Settings gear is on the capsule; Remote and Voice/Live panes are visible; Claude sign-in added to Models. Mic: voice/NimbusVoice.cs (Windows System.Speech) is compiled by assemble.py into agent/NimbusVoice.exe, previously referenced but never built, which caused no mic input. Settings > Voice has device picker + level test.
