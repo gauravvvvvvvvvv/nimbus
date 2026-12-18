@@ -35,8 +35,11 @@ import subprocess, glob
 csc = sorted(glob.glob(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"))
 if not csc:
     raise SystemExit("csc.exe not found: cannot build NimbusVoice.exe (mic helper)")
+speech = sorted(glob.glob(r"C:\Windows\Microsoft.NET\assembly\GAC_MSIL\System.Speech\*\System.Speech.dll")) or sorted(glob.glob(r"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4*\System.Speech.dll")) or sorted(glob.glob(r"C:\Windows\assembly\GAC_MSIL\System.Speech\*\System.Speech.dll"))
+if not speech:
+    raise SystemExit("System.Speech.dll not found: install .NET Framework 4.x / Speech runtime")
 subprocess.run([csc[0],"/nologo","/target:exe",
-  "/reference:System.Speech.dll",
+  "/reference:"+speech[-1],
   "/out:"+str(root/"agent"/"NimbusVoice.exe"),"voice/NimbusVoice.cs"],check=True)
 shutil.copy(root/"agent"/"NimbusVoice.exe","shell/src-tauri/agent/NimbusVoice.exe")
 print("NimbusVoice.exe built")
