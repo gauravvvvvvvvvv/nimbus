@@ -517,13 +517,13 @@ fn attention(app: tauri::AppHandle, _pairing: bool) { // in-app pill only, no Wi
 
 #[tauri::command]
 fn pill_size(window: tauri::WebviewWindow, height: u32, sheet: bool) -> Result<(), String> {
-    let width = if sheet {444.0} else {382.0};
+    let width = if sheet {444.0} else {246.0};
     let scale = window.scale_factor().map_err(|e|e.to_string())?;
     let pos = window.outer_position().map_err(|e|e.to_string())?;
     let old = window.outer_size().map_err(|e|e.to_string())?;
     let mut left = pos.x + (old.width as i32 - (width * scale) as i32)/2;
     let mut top = pos.y;
-    let mut h = height.clamp(110,760) as f64;
+    let mut h = height.clamp(96,760) as f64;
     if let Ok(Some(mon)) = window.current_monitor() {
         let a = mon.work_area();
         h = h.min(a.size.height as f64/scale - 16.0);
