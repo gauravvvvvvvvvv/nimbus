@@ -258,3 +258,11 @@ html,body{background:transparent!important}
  border:1px solid rgba(0,0,0,.06);border-radius:20px;padding:14px 16px;box-shadow:0 8px 24px rgba(30,40,80,.18)}
 .float-card h2{font-size:16px;margin:0 0 6px}
 .float-card p{font-size:13px;margin:0 0 10px;color:#444}
+
+/* One orb only: handle is just the drag area for status bubbles */
+#handle{width:auto;height:auto;background:none!important;box-shadow:none!important;border-radius:0;margin:0}
+#microphone{left:2px;top:58px;animation:orbit-a 7s ease-in-out infinite}
+#end-control{right:38px;top:102px;animation:orbit-c 7s ease-in-out infinite;color:#c62f3b!important}
+#control:has(.float-card:not([hidden])) #capsule,
+#control:has(.float-card:not([hidden])) #handle{display:none!important}
+#capsule{width:238px;margin:8px auto 0}
