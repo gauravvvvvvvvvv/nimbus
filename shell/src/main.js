@@ -341,7 +341,7 @@ function sizeBar() {
     // Measure the real DOM instead of guessing heights: consent/confirm
     // cards vary with text length and font scaling, and a guessed height
     // clipped the Confirm/Cancel buttons off the bottom of the window.
-    let bottom=Math.ceil($("orb-status").getBoundingClientRect().bottom);
+    let bottom=Math.ceil(Math.max($("orb-status").getBoundingClientRect().bottom,document.body.classList.contains("revolvers-open")?$("end-control").getBoundingClientRect().bottom:0));
     for (const id of ["turn-message","quick-menu","live-consent","preview-panel","call-card"]) {
       if (visible(id)) bottom=Math.max(bottom,$(id).getBoundingClientRect().bottom);
     }
@@ -434,12 +434,12 @@ async function pollVoice(){
   try{
     while(session){
       const token=session;
-      const preview=visible("preview-panel") && Date.now()>previewTick;
-      if(preview)previewTick=Date.now()+600;
+      const preview=Date.now()>previewTick;
+      if(preview)previewTick=Date.now()+2000;
       const s=await nativeModel({action:"listen",session,preview});
       if(token!==session)continue;
       if(s.ended){resetVoice();message(s.reason);break;}
-      if(preview&&s.preview&&visible("preview-panel"))$("frame-local").src="data:image/jpeg;base64,"+s.preview;
+      if(preview&&s.preview){ if(visible("preview-panel"))$("frame-local").src="data:image/jpeg;base64,"+s.preview; adaptToScreen(s.preview); }
       $("screen-state").hidden=!s.frames;
       $("screen-state").title="Local screen preview · "+s.frames+" frames";
       $("control").classList.toggle("hearing",s.listening); $("mic-indicator").hidden=!s.listening||s.muted; $("mic-indicator").textContent=s.muted?"○ Mic muted":"● Mic on";
@@ -1237,3 +1237,21 @@ function bindMicTest(){
     sel.value=settings.micDevice||"";
   }).catch(()=>{});
 }
+
+// Adaptive status colour: sample the captured screen frame locally,
+// light text on dark screens, dark text on light screens.
+function adaptToScreen(b64){
+  const img=new Image();
+  img.onload=()=>{
+    try{
+      const c=document.createElement("canvas");c.width=16;c.height=9;
+      const x=c.getContext("2d");x.drawImage(img,0,0,16,9);
+      const d=x.getImageData(0,0,16,9).data;let lum=0,n=0;
+      for(let i=0;i<d.length;i+=4){lum+=0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2];n++;}
+      document.body.classList.toggle("on-dark",lum/n<128);
+    }catch(e){}
+  };
+  img.src="data:image/jpeg;base64,"+b64;
+}
+if(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)
+  document.body.classList.add("on-dark");

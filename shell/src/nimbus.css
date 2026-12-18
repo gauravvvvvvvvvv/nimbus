@@ -273,3 +273,14 @@ html,body{background:transparent!important}
 /* Revolvers appear only when the orb is clicked */
 #orb-actions button{opacity:0;pointer-events:none;scale:.4;transition:opacity .25s ease,scale .3s cubic-bezier(.2,.9,.3,1.4)}
 body.revolvers-open #orb-actions button{opacity:1;pointer-events:auto;scale:1}
+/* Fixed orbit: icons sit on a fixed circle, never move, never overlap */
+#orb-actions button{animation:none!important}
+#microphone{left:38px;top:27px}
+#capsule-settings{left:162px;right:auto;top:27px}
+#end-control{left:144px;right:auto;top:71px}
+/* Small adaptive status text just below the orb, no bar */
+#orb-status{width:170px;max-width:170px;margin-top:84px;padding:0;background:none!important;
+ box-shadow:none!important;font-size:11px;font-weight:600;letter-spacing:.02em;color:#1d1d1f;
+ text-shadow:0 1px 6px rgba(255,255,255,.9),0 0 2px rgba(255,255,255,.9)}
+body.on-dark #orb-status{color:#f5f5f7;text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.9)}
+#end-control{left:100px;top:112px}
