@@ -1,0 +1,25 @@
+Muse planner agent starting, allowed modes: ['dry-run', 'guide', 'observe']
+Nimbus planner ready on loopback port 60675
+relay on ws://127.0.0.1:8792
+relay: ws://127.0.0.1:8792  policy: prompt  ceiling: ['dry-run', 'guide', 'observe', 'planner']
+[relay-agent] connected
+[relay-agent] pairing request
+[relay-agent] e2e channel up
+[relay-agent] e2e channel up
+[agent] planner request 3a289452ba54: type hello in notepad
+[freefall] Python 3.11.9
+[relay-agent] revoke requested from app
+[relay-agent] connected
+Verified planner PID and dynamic port 60675
+login code: GNYZ-W5SQ-FAFK-6TM7-QHFN-XHND state: waiting_for_muse
+denied as expected (login_code_invalid)
+approve CLI: {"type": "pairing_pending", "request_id": "c797f2978b2e94b8", "requested_scopes": ["drive", "dry-run", "guide", "observe", "planner"], "agent_online": true, "expires_in": 60.0} {"type": "paired", "scopes": ["dry-run", "guide", "observe", "planner"], "expires_at": 1797574938.7996836, "resumed": false
+token saved, scopes capped: ['dry-run', 'guide', 'observe', 'planner']
+denied as expected (login_code_consumed)
+connected_to_muse: {'scopes': ['dry-run', 'guide', 'observe', 'planner'], 'expires_at': 1797574938.7996836, 'session_id': '0b66b350105badcc'}
+token task + planner reply ok
+drive scope_denied ok
+revoked: {'type': 'session_revoked', 'session_id': '0b66b350105badcc', 'reason': 'revoked in app'}
+after revoke: waiting_for_muse CTVJ-ZH7A-B6VV-ASUS-MNR9-KKQB None
+denied as expected (token_invalid)
+SIGN-IN LOOP OK

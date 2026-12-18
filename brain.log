@@ -1,0 +1,50 @@
+Using CPython 3.11.9 interpreter at: C:\Users\Harry\AppData\Local\Programs\Python\Python311\python.exe
+Resolved 36 packages in 891ms
+   Building freefall @ file:///C:/Users/Harry/Documents/freefall/repo
+Downloading pillow (6.9MiB)
+Downloading cryptography (3.8MiB)
+Downloading pywin32 (6.6MiB)
+Downloading pydantic-core (2.2MiB)
+ Downloaded pydantic-core
+ Downloaded pillow
+ Downloaded cryptography
+ Downloaded pywin32
+      Built freefall @ file:///C:/Users/Harry/Documents/freefall/repo
+Prepared 31 packages in 12.14s
+Installed 36 packages in 935ms
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + attrs==26.1.0
+ + certifi==2026.11.20
+ + cffi==2.1.1
+ + click==8.5.1
+ + cryptography==51.0.1
+ + freefall==0.3.0 (from file:///C:/Users/Harry/Documents/freefall/repo)
+ + h11==0.16.0
+ + httpcore==1.0.9
+ + httpx==0.29.0
+ + httpx-sse==0.4.3
+ + idna==3.20
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + mcp==1.30.0
+ + msgpack==1.2.4
+ + mss==10.2.0
+ + pillow==13.0.0
+ + pycparser==3.12
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pydantic-settings==2.16.4
+ + pyjwt==2.15.1
+ + python-dotenv==1.2.4
+ + python-multipart==0.0.34
+ + python-socks==3.2.2
+ + pywin32==312
+ + referencing==0.37.0
+ + rpds-py==2026.9.1
+ + sse-starlette==3.8.0
+ + starlette==1.10.0
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + uvicorn==0.57.0
+ + websockets==15.0.1

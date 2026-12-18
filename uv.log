@@ -1,0 +1,5 @@
+Using CPython 3.11.9 interpreter at: C:\Users\Harry\AppData\Local\Programs\Python\Python311\python.exe
+Resolved 1 package in 486ms
+Prepared 1 package in 70ms
+Installed 1 package in 104ms
+ + repo==0.3.0

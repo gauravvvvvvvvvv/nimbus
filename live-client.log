@@ -1,0 +1,12 @@
+warning: unused workspace dependency `freefall-gate`
+  --> Cargo.toml:21:1
+   |
+21 | freefall-gate = { path = "brain/gate" }
+   | ^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `freefall-gate`
+warning: workspace (manifest) generated 1 warning
+   Compiling freefall-client-core v0.3.0 (C:\Users\Harry\Documents\freefall\repo\clients\core)
+   Compiling freefall-windows v0.3.0 (C:\Users\Harry\Documents\freefall\repo\clients\windows)
+    Finished `release` profile [optimized] target(s) in 29.47s

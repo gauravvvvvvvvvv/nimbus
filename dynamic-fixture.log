@@ -1,0 +1,16 @@
+Muse planner agent starting, allowed modes: ['dry-run', 'guide', 'observe']
+Nimbus planner ready on loopback port 53872
+brain python: C:\Users\Harry\Documents\freefall\Freefall\brain\python\python.exe (Python 3.11.9, not bundled)
+note: your model openai-compatible:muse runs on this computer, so push to talk does not send your voice to openai:gpt-4o-mini-transcribe: pick a speech model on this computer (Settings > Voice, or --stt parakeet:v3), or set stt to choose a hosted one
+brain listening on ws://127.0.0.1:18896/v1/session (provider=openai-compatible:muse decider=local)
+session s_91663d69e5464802a421407b2093b96c with freefall/0.2
+brain not verified: this launch did not start the brain at ws://127.0.0.1:18896/v1/session
+hosted services: none, the brain's planner, safety check and speech-to-text stay on this computer
+[agent] planner request 2bde51aa2f94: Task: describe fixture
+Tasks:
+#1624794673100001 [active] describe fixture
+Screenshot: 1280x800 px, captured at t=0.03s
+H
+c_000000000001 ok=true 
+Testing per-launch planner URL http://127.0.0.1:53872
+Fixture frame length 26627

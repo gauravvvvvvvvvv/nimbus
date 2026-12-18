@@ -1,0 +1,13 @@
+bin/repo.exe,sha256=Pb1lFlbc21dhvMqUsFmEpy31hiuI1Klmk6bmT97MXho,46080
+repo-0.3.0.dist-info/INSTALLER,sha256=5hhM4Q4mYTT9z6QB6PGpUAW81PGNFrYrdXMj4oM_6ak,2
+repo-0.3.0.dist-info/METADATA,sha256=VX84C5sm90PpYUdjjkWvFrjRG-jVq0BbNwXrbxoyrnM,624
+repo-0.3.0.dist-info/RECORD,,
+repo-0.3.0.dist-info/REQUESTED,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+repo-0.3.0.dist-info/WHEEL,sha256=G16H4A3IeoQmnOrYV4ueZGKSjhipXx8zc8nu9FGlvMA,92
+repo-0.3.0.dist-info/entry_points.txt,sha256=EYPWu2-PPPvsYjgkVbHdXQoo8DzXfCbqyx5nyJRoFLk,44
+repo-0.3.0.dist-info/namespace_packages.txt,sha256=AbpHGcgLb-kRsJGnwFEktk7uzpZOCcBY74-YBdrKVGs,1
+repo-0.3.0.dist-info/top_level.txt,sha256=ZRfJH62ugHiJ2VfQiHF7mPDF8wkaEaS1qBOaYI3FzKI,5
+repo/__init__.py,sha256=6ze4PnyhopyaVd6yHW_btt-_W9qtH6wX6FJAN4VH_hM,3044
+repo/__main__.py,sha256=UnXN0XdzJC0GZFaiik7Bmy3rELEPfl_lxM8I8qBoBVM,5133
+repo/repo.py,sha256=5hIwYZVvl5ojlu6Ms1ze5NZVz2bful0Zk01BVKfutoo,192
+repo/status.py,sha256=4LefKEMM8F6DIgo9luWIOeDEb7SNQFqbsiyxWxkL0_0,1558

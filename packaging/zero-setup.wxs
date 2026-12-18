@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Zero-manual-setup fragment, included by upstream Freefall.wxs.
+     Requires WixToolset.Firewall.wixext. One MSI installs everything;
+     the user runs the installer and opens Freefall. Nothing else. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:firewall="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  <Fragment>
+    <ComponentGroup Id="ZeroSetupComponents" Directory="INSTALLFOLDER">
+      <!-- Planner agent sidecar: shell starts it hidden with the bundled
+           Python. No script for the user to save or run. -->
+      <Component Id="PlannerAgent" Guid="*">
+        <File Id="MuseAgentPy" Source="agent\muse_agent.py" KeyPath="yes" />
+        <File Id="AgentReadme" Source="agent\README.md" />
+      </Component>
+      <!-- Firewall: private profile only, this program only, agent port.
+           Created by the installer so Windows never prompts the user.
+           Public profile stays closed; relay mode needs no inbound rule. -->
+      <Component Id="AgentFirewallRule" Guid="*">
+        <firewall:FirewallException Id="FreefallAgentPrivate"
+            Name="Freefall planner agent (private network)"
+            Program="[INSTALLFOLDER]brain\python\python.exe"
+            Port="8795" Protocol="tcp" Profile="private" Scope="localSubnet" />
+        <RegistryValue Root="HKLM" Key="Software\Freefall"
+            Name="AgentFirewallRule" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <!-- Start Menu + desktop entry point at the shell, not a console. -->
+      <Component Id="ShellShortcuts" Guid="*">
+        <Shortcut Id="StartMenuFreefall" Directory="ProgramMenuFolder"
+            Name="Freefall" Target="[INSTALLFOLDER]Freefall.exe"
+            WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\Freefall"
+            Name="ShortcutInstalled" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <!-- Autostart to tray at logon (user can turn off in Settings;
+           the shell's autostart plugin owns the toggle after install). -->
+      <Component Id="AutostartTray" Guid="*">
+        <RegistryValue Root="HKCU"
+            Key="Software\Microsoft\Windows\CurrentVersion\Run"
+            Name="Freefall" Type="string"
+            Value="&quot;[INSTALLFOLDER]Freefall.exe&quot; --tray" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+    <!-- Uninstall: payload, shortcuts, autostart and firewall rule are
+         removed by MSI component rules above. User data under
+         %USERPROFILE%\.config\freefall and .freefall, plus Credential
+         Manager Freefall/*, survives by design (see DESIGN.md §4);
+         Settings > Privacy > Remove my data deletes it in-app. -->
+  </Fragment>
+</Wix>

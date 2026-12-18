@@ -1,0 +1,77 @@
+{"ts": 1797495874.653007, "event": "scope_denied", "mode": "drive", "text": "x"}
+{"ts": 1797495874.6554396, "event": "planner_request", "id": "b4e07746e8f1", "text": "type hello in notepad"}
+{"ts": 1797495874.6572497, "event": "planner_reply", "id": "b4e07746e8f1", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797495874.6608336, "event": "task_start", "mode": "dry-run", "text": "open notepad", "private": null}
+{"ts": 1797495874.661993, "event": "task_end", "exit": 0}
+{"ts": 1797515177.4419198, "event": "pairing_pending", "mode": "dry-run", "text": "open notepad"}
+{"ts": 1797515177.4790912, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": null}
+{"ts": 1797517835.5897443, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797517835.5958147, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797517835.5968232, "event": "task_end", "exit": 0}
+{"ts": 1797517835.6314664, "event": "planner_request", "id": "12c0b323a39a", "text": "type hello in notepad"}
+{"ts": 1797517835.6359026, "event": "planner_reply", "id": "12c0b323a39a", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797517835.640993, "event": "stop"}
+{"ts": 1797517848.9848216, "event": "scope_denied", "mode": "drive", "text": "scroll down"}
+{"ts": 1797517848.9934072, "event": "task_start", "mode": "dry-run", "text": "scroll down", "private": null}
+{"ts": 1797517848.994431, "event": "task_end", "exit": 0}
+{"ts": 1797518790.3246355, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797518790.8735676, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797518790.8747063, "event": "task_end", "exit": 0}
+{"ts": 1797518790.9100988, "event": "planner_request", "id": "7dc8ce64bad8", "text": "type hello in notepad"}
+{"ts": 1797518790.913336, "event": "planner_reply", "id": "7dc8ce64bad8", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797518813.1858277, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797518813.1908112, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797518813.1918714, "event": "task_end", "exit": 0}
+{"ts": 1797518813.2232895, "event": "planner_request", "id": "2674a03e96d9", "text": "type hello in notepad"}
+{"ts": 1797518813.225706, "event": "planner_reply", "id": "2674a03e96d9", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797518813.2292662, "event": "stop"}
+{"ts": 1797518895.021037, "event": "login_start", "provider": "chatgpt"}
+{"ts": 1797518895.0304382, "event": "login_start", "provider": "claude"}
+{"ts": 1797518895.0565991, "event": "login_failed", "route": "/muse/login/claude/complete", "error": "Claude sign-in code/state mismatch"}
+{"ts": 1797518943.3427775, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797518943.3643305, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797518943.3653023, "event": "task_end", "exit": 0}
+{"ts": 1797518943.3992128, "event": "planner_request", "id": "efab4bb1bc04", "text": "type hello in notepad"}
+{"ts": 1797518943.402842, "event": "planner_reply", "id": "efab4bb1bc04", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797518958.6924903, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797518958.7060347, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797518958.707044, "event": "task_end", "exit": 0}
+{"ts": 1797518958.739648, "event": "planner_request", "id": "ddc51d152776", "text": "type hello in notepad"}
+{"ts": 1797518958.7432866, "event": "planner_reply", "id": "ddc51d152776", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797518975.9675312, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797518975.981328, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797518975.9822104, "event": "task_end", "exit": 0}
+{"ts": 1797518976.0151284, "event": "planner_request", "id": "fa32be50071e", "text": "type hello in notepad"}
+{"ts": 1797518976.018607, "event": "planner_reply", "id": "fa32be50071e", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797518976.0243342, "event": "stop"}
+{"ts": 1797518981.116053, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797518996.7096064, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797519014.2954745, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797519014.8813012, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797519014.8830986, "event": "task_end", "exit": 0}
+{"ts": 1797519014.9161253, "event": "planner_request", "id": "3d028ce5c543", "text": "type hello in notepad"}
+{"ts": 1797519014.9193695, "event": "planner_reply", "id": "3d028ce5c543", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797519030.842512, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797519031.4141734, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797519031.4151435, "event": "task_end", "exit": 0}
+{"ts": 1797519031.449253, "event": "planner_request", "id": "d4f51e49cae4", "text": "type hello in notepad"}
+{"ts": 1797519031.452775, "event": "planner_reply", "id": "d4f51e49cae4", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797519048.2825832, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797519048.8511884, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797519048.8526568, "event": "task_end", "exit": 0}
+{"ts": 1797519048.8853168, "event": "planner_request", "id": "fea3e6fd3e0d", "text": "type hello in notepad"}
+{"ts": 1797519048.888279, "event": "planner_reply", "id": "fea3e6fd3e0d", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797519049.2834973, "event": "stop"}
+{"ts": 1797519519.777892, "event": "login_start", "provider": "chatgpt"}
+{"ts": 1797519519.789893, "event": "login_start", "provider": "chatgpt"}
+{"ts": 1797570077.2719538, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797570077.8705251, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797570077.8715332, "event": "task_end", "exit": 0}
+{"ts": 1797570077.9097962, "event": "planner_request", "id": "b60c11d0216f", "text": "type hello in notepad"}
+{"ts": 1797570077.912711, "event": "planner_reply", "id": "b60c11d0216f", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797570083.9614239, "event": "session_approved", "allowed": ["dry-run", "guide", "observe"], "scopes": ["dry-run", "guide", "observe", "planner"]}
+{"ts": 1797570083.9828885, "event": "task_start", "mode": "dry-run", "text": "open notepad and type hello", "private": null}
+{"ts": 1797570083.9848108, "event": "task_end", "exit": 0}
+{"ts": 1797570084.0279303, "event": "planner_request", "id": "a147fb732561", "text": "type hello in notepad"}
+{"ts": 1797570084.0337827, "event": "planner_reply", "id": "a147fb732561", "lines": "type \"hello\"\ndone \"typed hello\""}
+{"ts": 1797570084.041701, "event": "stop"}

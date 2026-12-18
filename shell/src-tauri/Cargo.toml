@@ -1,0 +1,19 @@
+[package]
+name = "freefall-windows-shell"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tauri-plugin-single-instance = "2"
+tauri-plugin-notification = "2"
+windows-sys = {version="0.61", features=["Win32_System_JobObjects","Win32_Foundation","Win32_Security"]}
+uuid = { version = "1", features = ["v4"] }
+tauri = { version = "2", features = ["tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+keyring = "3"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
