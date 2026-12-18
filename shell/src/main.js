@@ -492,7 +492,7 @@ function bindControl(){
   $("menu-model").onclick=openModels;
   $("menu-history").onclick=()=>showView("history");
   $("menu-settings").onclick=()=>{showView("settings");showPane("models");};
-  $("capsule-settings").onclick=()=>{showView("settings");showPane("models");};
+  $("capsule-settings").addEventListener("click",()=>{showView("settings");showPane("models");});
   $("menu-quit").onclick=async()=>{await endControl();shell("quit_nimbus");};
   $("command").onkeydown=e=>{
     if(e.key==="Enter"&&!e.isComposing&&!activeTurn){
@@ -511,6 +511,11 @@ function recordResult(text,mode,note,ok){
 async function sendTask(text){
   text=(text||"").trim();
   if(!text||activeTurn)return;
+  const local=text.toLowerCase().replace(/[.!?]+$/,"");
+  if(/^(open |show )?(my )?settings$/.test(local)){showView("settings");showPane("models");message("Settings",1500);return;}
+  if(/^(open |show )?(models|model settings)$/.test(local)){openModels();return;}
+  if(/^(open |show )?(history|recent tasks)$/.test(local)){showView("history");return;}
+  if(/^(call muse|call you)$/.test(local)){callMode=true;requestLive();return;}
   const turn=++nextTurn;activeTurn=turn;
   const mode=session?"Live":"Request";
   const target=session?sessionTarget:settings.scope==="private"?settings.privateApp:"";
