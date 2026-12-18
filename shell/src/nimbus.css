@@ -84,8 +84,8 @@ body.sheet-open #control{display:none}
 #screen-state{position:absolute;left:calc(50% + 32px);top:80px;padding:4px 10px 5px 8px;font:600 11px "Segoe UI";background:#0b2036ed;color:#fff;border-radius:17px}
 #screen-state:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#59e7ac}
 #turn-message,.float-card{box-sizing:border-box;max-width:345px;overflow-wrap:anywhere;border-radius:18px;background:#142332f5;color:#f4fbff;padding:10px 16px;box-shadow:0 4px 10px #11223828;line-height:1.45;margin:3px auto}
-#turn-message{max-height:85px;overflow:auto;text-align:center}
-.float-card{position:absolute;top:116px;width:344px;z-index:5;padding:17px;border:1px solid #f4ffff30}
+#turn-message{width:344px;max-height:85px;overflow:auto;text-align:center}
+.float-card{position:relative;width:344px;z-index:5;padding:17px;border:1px solid #f4ffff30;max-height:max(320px,calc(100vh - 150px));overflow:auto}
 .float-card h2{font-size:18px;margin:0}.float-card p{font-size:13px;margin:9px 0 13px;color:#dae7f4}
 .float-card>div{display:flex;justify-content:flex-end;gap:10px}
 .float-card button{padding:8px 13px;border-radius:13px;color:#e7f4ff}
@@ -94,7 +94,7 @@ body.sheet-open #control{display:none}
 #quick-menu{display:grid;grid-template-columns:1fr 1fr;padding:8px}
 #preview-panel img{width:100%;max-height:198px;object-fit:contain;border-radius:10px}
 #view-history,#view-settings{background:var(--surface);height:calc(100vh - 10px);border:1px solid var(--hairline-strong);border-radius:22px;overflow:auto;margin:5px}
-#confirm-pill{top:112px;bottom:auto;width:350px;max-height:calc(100vh - 122px);z-index:9999}
+#confirm-pill{top:112px;bottom:auto;width:350px;max-height:max(320px,calc(100vh - 122px));z-index:9999}
 body.sheet-open #confirm-pill{top:18px}
 #toast{top:121px;bottom:auto;z-index:1100}
 body.sheet-open #toast{bottom:18px;top:auto}

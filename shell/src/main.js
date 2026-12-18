@@ -312,15 +312,22 @@ function sizeBar() {
   const sheet=document.body.classList.contains("sheet-open");
   let h=sheet?716:126;
   if (!sheet) {
-    if(visible("turn-message"))h=220;
-    if(visible("quick-menu"))h=236;
-    if(visible("live-consent"))h=410;
-    if(visible("preview-panel"))h=390;
-    if(!$("confirm-pill").classList.contains("hidden"))h=390;
+    // Measure the real DOM instead of guessing heights: consent/confirm
+    // cards vary with text length and font scaling, and a guessed height
+    // clipped the Confirm/Cancel buttons off the bottom of the window.
+    let bottom=117; // capsule + orb
+    for (const id of ["turn-message","quick-menu","live-consent","preview-panel"]) {
+      if (visible(id)) bottom=Math.max(bottom,$(id).getBoundingClientRect().bottom);
+    }
+    if (!$("confirm-pill").classList.contains("hidden"))
+      bottom=Math.max(bottom,$("confirm-pill").getBoundingClientRect().bottom);
+    h=Math.max(126,Math.ceil(bottom)+14);
   }
   if(h!==previousHeight || sheet!==previousSheet) {
     previousHeight=h; previousSheet=sheet;
-    shell("pill_size",{height:h,sheet});
+    // If the native resize fails, forget the cached height so the next
+    // sizeBar() retries instead of leaving the card clipped forever.
+    shell("pill_size",{height:h,sheet}).then(r=>{ if(r===null&&tauriInvoke) previousHeight=0; });
   }
 }
 function closeExtras(){
@@ -371,8 +378,9 @@ function requestLive(){
   if(settings.scope==="private"&&!settings.privateApp){message("Choose an app in Settings → Privacy first.");return;}
   const where=settings.scope==="private"?settings.privateApp:"your primary display";
   $("live-notice").textContent="Windows listens on this PC and captures "+where+". "+(PROVIDERS[settings.provider]?.label || "Your assistant")+" receives task text and screen frames for AI tasks. Browser searches go directly to the site.";
+  $("turn-message").hidden=true;
   $("live-consent").hidden=false;sizeBar();
-  message("Start Live? Confirm below to turn the mic on.",4000);
+  $("consent-yes").focus();
 }
 async function beginVoice(){
   if(starting||session)return;
@@ -746,7 +754,7 @@ function showConfirm(text, onAnswer, seconds = 30) {
   const pill = $("confirm-pill");
   $("confirm-text").textContent = text + "  (say yes or no)";
   $("confirm-now").textContent = "Allow";
-  closeExtras();pill.classList.remove("hidden");sizeBar();
+  closeExtras();$("turn-message").hidden=true;pill.classList.remove("hidden");sizeBar();
   // Surface to front + Windows toast even if window was hidden/minimized.
   shell("attention",{pairing:/Muse|pair/i.test(text)});
   setCompanion("paused");
