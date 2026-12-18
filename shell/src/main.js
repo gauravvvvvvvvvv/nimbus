@@ -30,6 +30,7 @@ const DEFAULTS = {
     "http://127.0.0.1:8795",
 };
 let settings = load(LS_SETTINGS, DEFAULTS);
+settings.scope = "whole"; // private-app picker removed in cleanup
 let history = load(LS_HISTORY, []);
 let agentOnline = false;
 const tauriInvoke = window.__TAURI__?.core?.invoke || null;
@@ -209,15 +210,25 @@ function setCompanion(state) {
   }
   const wrap = $("companion");
   if (wrap) wrap.className = "companion " + state;
-  $("companion-label").textContent =
+  const label = $("companion-label");
+  if (label) label.textContent =
     state === "error" ? "Can't do that" :
     state[0].toUpperCase() + state.slice(1);
-  $("companion-dot").className = "dot " + (COMPANION_DOT[state] || "orange");
+  const cdot = $("companion-dot");
+  if (cdot) cdot.className = "dot " + (COMPANION_DOT[state] || "orange");
+  // Approved theme: orb on top, status text below it.
+  const orbBtn = $("cloud-button");
+  if (orbBtn) orbBtn.className = "phase-" + state;
+  const orbStatus = $("orb-status");
+  if (orbStatus) orbStatus.textContent =
+    {idle:"Idle",listening:"Listening",thinking:"Thinking",working:"Running",
+     acting:"Running",speaking:"Speaking",paused:"Waiting",waiting:"Waiting",
+     error:"Problem",done:"Done"}[state] || state;
   if (state === "waiting" || state === "paused")
     setStatus("Waiting for you", "amber");
 }
 function buildCompanionStates() {
-  const wrap = $("companion-states");
+  const wrap = $("companion-states"); if (!wrap) return;
   for (const s of COMPANION_STATES) {
     const b = document.createElement("button");
     b.textContent = s; b.onclick = () => setCompanion(s);
@@ -225,7 +236,7 @@ function buildCompanionStates() {
   }
 }
 function drawInk(kind) {
-  const svg = $("overlay-ink");
+  const svg = $("overlay-ink"); if (!svg) return;
   const W = svg.clientWidth || 600, H = svg.clientHeight || 230;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const ink = "#4aaafb";
@@ -248,9 +259,7 @@ function drawInk(kind) {
 }
 
 // ---- modes, scope, tasks --------------------------------------------
-function renderMode(){
-  $("private-row").classList.toggle("hidden",settings.scope!=="private");
-}
+function renderMode(){ /* whole screen only; scope picker removed */ }
 // ---- Now card (mac now/stepRow) ---------------------------------------
 let nowTimer = null, nowStarted = 0;
 function renderSteps(steps) {
@@ -327,18 +336,18 @@ let previousHeight=0, previousSheet=false, messageTimer, previewTick=0;
 const visible = id => !$(id).hidden;
 function sizeBar() {
   const sheet=document.body.classList.contains("sheet-open");
-  let h=sheet?716:126;
+  let h=sheet?716:264;
   if (!sheet) {
     // Measure the real DOM instead of guessing heights: consent/confirm
     // cards vary with text length and font scaling, and a guessed height
     // clipped the Confirm/Cancel buttons off the bottom of the window.
-    let bottom=117; // capsule + orb
+    let bottom=Math.ceil($("orb-actions").getBoundingClientRect().bottom); // orb + status + input + actions
     for (const id of ["turn-message","quick-menu","live-consent","preview-panel","call-card"]) {
       if (visible(id)) bottom=Math.max(bottom,$(id).getBoundingClientRect().bottom);
     }
     if (!$("confirm-pill").classList.contains("hidden"))
       bottom=Math.max(bottom,$("confirm-pill").getBoundingClientRect().bottom);
-    h=Math.max(126,Math.ceil(bottom)+14);
+    h=Math.max(264,Math.ceil(bottom)+14);
   }
   if(h!==previousHeight || sheet!==previousSheet) {
     previousHeight=h; previousSheet=sheet;
@@ -355,13 +364,14 @@ function closeExtras(){
 function message(text,duration=3500) {
   clearTimeout(messageTimer);
   $("turn-message").textContent=text;
+  const od=$("orb-detail"); if(od&&text)od.textContent=text;
   $("turn-message").hidden=!text;
   showUntil=Date.now()+duration;
   sizeBar();
   if(duration)messageTimer=setTimeout(()=>{$("turn-message").hidden=true;sizeBar();},duration);
 }
 function idleHint() {
-  $("command").placeholder=session ? "Listening…" : "Control computer";
+  $("command").placeholder=session ? "Listening…" : "Ask or talk";
 }
 function resetVoice(){
   session="";starting=false;
@@ -393,7 +403,7 @@ function requestLive(){
   }
   closeExtras();
   if(localStorage.getItem("nimbus.liveConsent")==="1"){beginVoice();return;}
-  if(settings.scope==="private"&&!settings.privateApp){message("Choose an app in Settings → Privacy first.");return;}
+  if(settings.scope==="private"&&!settings.privateApp){message("Whole screen only in this build.");return;}
   const where=settings.scope==="private"?settings.privateApp:"your primary display";
   $("live-notice").textContent=(callMode?"Call Muse: your voice goes over the paired relay to Muse, who replies aloud and can act. ":"")+"Windows listens on this PC and captures "+where+". "+(PROVIDERS[settings.provider]?.label || "Your assistant")+" receives task text and screen frames for AI tasks. Browser searches go directly to the site.";
   $("turn-message").hidden=true;
@@ -481,8 +491,8 @@ function bindControl(){
   $("call-interrupt").onclick=()=>nativeModel({action:"mute",session}).catch(()=>{});
   $("menu-model").onclick=openModels;
   $("menu-history").onclick=()=>showView("history");
-  $("menu-settings").onclick=()=>{showView("settings");showPane("general");};
-  $("capsule-settings").onclick=()=>{showView("settings");showPane("general");};
+  $("menu-settings").onclick=()=>{showView("settings");showPane("models");};
+  $("capsule-settings").onclick=()=>{showView("settings");showPane("models");};
   $("menu-quit").onclick=async()=>{await endControl();shell("quit_nimbus");};
   $("command").onkeydown=e=>{
     if(e.key==="Enter"&&!e.isComposing&&!activeTurn){
@@ -494,7 +504,7 @@ function bindControl(){
   sizeBar();
 }
 function recordResult(text,mode,note,ok){
-  activeTurn=0;
+  activeTurn=0; setCompanion(ok?"done":"error");
   nowFinish(ok,note);idleHint();message(note,ok?3500:6500);
   addHistory({text,mode,status:note,failed:!ok});
 }
@@ -504,8 +514,8 @@ async function sendTask(text){
   const turn=++nextTurn;activeTurn=turn;
   const mode=session?"Live":"Request";
   const target=session?sessionTarget:settings.scope==="private"?settings.privateApp:"";
-  if(settings.scope==="private"&&!target){recordResult(text,mode,"Choose a private app in Settings first.",false);return;}
-  nowStart(text);$("command").placeholder=text;
+  if(settings.scope==="private"&&!target){recordResult(text,mode,"Whole screen only in this build.",false);return;}
+  nowStart(text);$("command").placeholder=text; setCompanion("working");
   message(text,0);
   try{
     const r=await nativeModel({action:"local",text,session,private:target});
@@ -679,29 +689,8 @@ function renderEgress() {
 
 // ---- settings ---------------------------------------------------------
 function bindSettings() {
-  const map = [
-
-    ["set-stt", "stt"], ["set-stt-lang", "sttLang"],
-    ["set-pointer", "pointer"], ["set-exclude", "excludeApps"],
-  ];
-  for (const [id, key] of map) {
-    const el = $(id); el.value = settings[key] ?? "";
-    el.addEventListener("change", () => {
-      settings[key] = el.value; saveSettings();
-
-    });
-  }
-  const checks = [
-    ["set-live-speak", "liveSpeak"], ["set-spoken", "spoken"], 
-    ["set-app-notes", "appNotes"], ["set-autostart", "autostart"],
-    ["set-autoupdate", "autoupdate"],
-  ];
-  for (const [id, key] of checks) {
-    const el = $(id); el.checked = !!settings[key];
-    el.addEventListener("change", () => {
-      settings[key] = el.checked; saveSettings(); renderMode();
-    });
-  }
+  const map = [];
+  const checks = [];
   for (const k of ["send", "delete", "pay", "credentials"]) {
     const el = $("confirm-" + k);
     el.checked = settings.confirm[k] !== false;
@@ -709,69 +698,7 @@ function bindSettings() {
       settings.confirm[k] = el.checked; saveSettings();
     });
   }
-  document.querySelectorAll('input[name="set-scope"]').forEach((r) => {
-    r.checked = r.value === settings.scope;
-    r.addEventListener("change", () => {
-      settings.scope = r.value;
-      document.querySelector(`input[name="scope"][value="${r.value}"]`).checked = true;
-      saveSettings(); renderMode();
-    });
-  });
-  $("set-ptt").value = settings.ptt;
-  $("ptt-hint").textContent = "^" + settings.ptt.split("+").at(-1);
-  $("ptt-keycap").textContent = "^" + settings.ptt.split("+").at(-1);
-  $("record-ptt").onclick = () => {
-    $("set-ptt").value = "press keys...";
-    const onKey = (e) => {
-      e.preventDefault();
-      const parts = [];
-      if (e.ctrlKey) parts.push("Ctrl");
-      if (e.altKey) parts.push("Alt");
-      if (e.shiftKey) parts.push("Shift");
-      if (e.metaKey) parts.push("Win");
-      if (!["Control", "Alt", "Shift", "Meta"].includes(e.key))
-        parts.push(e.key === " " ? "Space" : e.key);
-      if (parts.length && !["Ctrl", "Alt", "Shift", "Win"].includes(parts.at(-1))) {
-        settings.ptt = parts.join("+");
-        $("set-ptt").value = settings.ptt;
-        $("ptt-hint").textContent = "^" + settings.ptt.split("+").at(-1);
-        $("ptt-keycap").textContent = $("ptt-hint").textContent;
-        saveSettings();
-        removeEventListener("keydown", onKey, true);
-      }
-    };
-    addEventListener("keydown", onKey, true);
-  };
   bindPicker();
-  $("rerun-onboarding").onclick = openModels;
-  $("preview-confirm").onclick = () => showConfirm("Press Search in the target app?");
-  const applyTheme = () => {
-    const dark = settings.appearance === "dark" ||
-      (settings.appearance === "system" &&
-       matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  };
-  const appSel = $("set-appearance");
-  appSel.value = settings.appearance || "light";
-  appSel.onchange = () => { settings.appearance = appSel.value; saveSettings(); applyTheme(); };
-  applyTheme();
-  const buddy = $("set-buddy");
-  buddy.checked = settings.showBuddy !== false;
-  buddy.onchange = () => { settings.showBuddy = buddy.checked; saveSettings();
-    $("companion").style.visibility = buddy.checked ? "" : "hidden"; };
-  const risky = $("confirm-risky");
-  const syncRisky = () => {
-    risky.checked = ["send","delete","pay","credentials"]
-      .some((k) => settings.confirm[k] !== false);
-    $("confirm-detail").style.opacity = risky.checked ? "" : ".45";
-  };
-  risky.onchange = () => {
-    for (const k of ["send","delete","pay","credentials"]) {
-      settings.confirm[k] = risky.checked;
-      $("confirm-" + k).checked = risky.checked;
-    }
-    saveSettings(); syncRisky();
-  };
   syncRisky();
 }
 
@@ -969,12 +896,12 @@ function renderLiveDisclosure() {
   const p = LIVE_PROVIDERS[settings.liveProvider] || LIVE_PROVIDERS.muse;
   const model = settings.liveModel || p.defaultModel;
   const cpm = liveCostPerMinute(model);
-  $("live-cost-note").textContent = settings.liveProvider === "muse"
+  const costNote=$("live-cost-note"); if(costNote)costNote.textContent = settings.liveProvider === "muse"
     ? p.note
     : `Estimated ~$${cpm ? cpm.toFixed(3) : "?"}/min for ${model} ` +
       "(brain PRICES, audio estimate; frames/tools extra, exact cost " +
       "from session usage).";
-  $("live-disclosure").textContent = live.on
+  const disc=$("live-disclosure"); if(disc)disc.textContent = live.on
     ? `Live is on: microphone and screen frames (~1 fps) stream to ` +
       `${p.label} (${model}). Persistent indicator stays while on.`
     : `Starting Live streams your microphone and screen frames (~1 fps) ` +
@@ -1085,6 +1012,10 @@ async function fetchLiveModels() {
   }
 }
 function bindLive() {
+  if (!$("live-provider")) { // provider fields removed; Talk button is the Live entry
+    const t=$("live-toggle"); if(t)t.onchange=(e)=>e.target.checked?liveStart():liveEnd();
+    return;
+  }
   $("live-provider").value = settings.liveProvider;
   $("live-model").value = settings.liveModel;
   $("live-speak").checked = !!settings.liveSpeak;
@@ -1144,7 +1075,7 @@ function init() {
     b.onclick = () => showView(b.dataset.goto);
   });
   $("open-muse").onclick = openModels;
-  $("open-settings").onclick = () => {showView("settings");showPane("general");};
+  $("open-settings").onclick = () => {showView("settings");showPane("models");};
   document.querySelectorAll("#settings-nav button").forEach((b) => {
     b.onclick = () => b.dataset.pane==="models" ? openModels() : showPane(b.dataset.pane);
   });
@@ -1153,14 +1084,8 @@ function init() {
     try { window.close(); } catch { /* browser console */ }
     toast("Stopped. Close the window to quit.");
   };
-  $("private-app").value = settings.privateApp;
-  $("private-app").onchange = (e) => {
-    settings.privateApp = e.target.value.trim(); saveSettings();
-  };
   $("global-stop").onclick = stopAll;
   $("clear-log").onclick = () => $("task-log").textContent = "";
-  document.querySelectorAll("[data-ink]").forEach((b) =>
-    b.onclick = () => drawInk(b.dataset.ink));
   buildCompanionStates();
 
   // Sign in with Muse: code/state from relay-status via muse_agent.
@@ -1216,7 +1141,6 @@ function init() {
     try { await navigator.clipboard.writeText(code); toast("Code copied"); }
     catch { toast(code); }
   };
-  $("remote-open-models").onclick = openModels;
   $("history-clear").onclick = () => { history = []; saveHistory(); renderHistory(); };
   $("doctor-run").onclick = runDoctor;
 
