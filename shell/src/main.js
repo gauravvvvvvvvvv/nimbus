@@ -183,10 +183,10 @@ const COMPANION_DOT = { idle: "orange", listening: "orange", thinking: "orange",
   paused: "amber", waiting: "amber", error: "red", done: "green" };
 function setCompanion(state) {
   const mini = $("companion-mini");
-  if (mini) mini.className = "drop " + state;
+  if (mini) mini.className = "orb " + state;
   const drop = $("companion-drop");
   if (drop) {
-    drop.className = "drop big " + state;
+    drop.className = "orb big " + state;
     drop.innerHTML = COMPANION_GLYPH[state]
       ? `<span class="glyph">${COMPANION_GLYPH[state]}</span>` : "";
   }
@@ -211,7 +211,7 @@ function drawInk(kind) {
   const svg = $("overlay-ink");
   const W = svg.clientWidth || 600, H = svg.clientHeight || 230;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const ink = "#ff6233";
+  const ink = "#4aaafb";
   if (kind === "clear") { svg.innerHTML = ""; return; }
   if (kind === "point")
     svg.innerHTML = `<circle cx="${W * .38}" cy="${H * .42}" r="7" fill="${ink}"/>
@@ -361,7 +361,8 @@ async function endControl(){
   }catch{message("Connection lost. Press Esc twice to stop.",6000);}
 }
 function requestLive(){
-  if(starting)return;
+  logLine("mic clicked (session=" + (session ? "on" : "off") + ")");
+  if(starting){message("Starting microphone…");return;}
   if(session){
     nativeModel({action:"mute",session}).catch(()=>endControl());
     return;
@@ -371,17 +372,22 @@ function requestLive(){
   const where=settings.scope==="private"?settings.privateApp:"your primary display";
   $("live-notice").textContent="Windows listens on this PC and captures "+where+". "+(PROVIDERS[settings.provider]?.label || "Your assistant")+" receives task text and screen frames for AI tasks. Browser searches go directly to the site.";
   $("live-consent").hidden=false;sizeBar();
+  message("Start Live? Confirm below to turn the mic on.",4000);
 }
 async function beginVoice(){
   if(starting||session)return;
   starting=true;closeExtras();message("Starting microphone and screen…",0);
+  $("control").classList.add("hearing"); setCompanion("listening");
+  logLine("voice start requested");
   sessionTarget=settings.scope==="private"?settings.privateApp:"";
   try {
     const result=await nativeModel({action:"start",private:sessionTarget});
     if(!starting){await nativeModel({action:"end"});return;}
     session=result.token;starting=false;
     pollVoice();
-  }catch(e){resetVoice();message(e.message||String(e),6000);}
+  }catch(e){resetVoice();setCompanion("error");
+    logLine("voice start failed: " + (e.message||e));
+    message("Mic failed: "+(e.message||String(e)),8000);}
 }
 async function pollVoice(){
   if(pollLoop)return;
@@ -827,24 +833,15 @@ async function runDoctor() {
 // ---- push to talk (browser prototype) ----------------------------------
 function bindPTT() {
   const btn = $("ptt");
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null;
-  const start = () => {
-    setCompanion("listening"); btn.classList.add("recording");
-    if (!SR) { toast("No browser speech here; shell captures mic via WASAPI"); return; }
-    rec = new SR();
-    rec.interimResults = true;
-    if (settings.sttLang) rec.lang = settings.sttLang;
-    rec.onresult = (e) => {
-      $("ask").value = [...e.results].map((r) => r[0].transcript).join("");
-    };
-    rec.onend = () => { btn.classList.remove("recording"); setCompanion("idle"); };
-    rec.start();
+  if (!btn) return;
+  btn.title = "Talk: click to start Live voice";
+  btn.onclick = () => {
+    logLine("ptt mic clicked");
+    btn.classList.add("recording"); setCompanion("listening");
+    if (session) { endControl(); btn.classList.remove("recording"); return; }
+    showView("popover"); requestLive();
+    setTimeout(() => btn.classList.remove("recording"), 4000);
   };
-  const stop = () => { rec?.stop(); btn.classList.remove("recording"); };
-  btn.addEventListener("pointerdown", start);
-  btn.addEventListener("pointerup", stop);
-  btn.addEventListener("pointerleave", stop);
 }
 
 
@@ -934,7 +931,7 @@ function liveFeed(role, text) {
   while (feed.children.length > 200) feed.firstChild.remove();
 }
 function renderLiveDisclosure() {
-  const p = LIVE_PROVIDERS[settings.liveProvider];
+  const p = LIVE_PROVIDERS[settings.liveProvider] || LIVE_PROVIDERS.muse;
   const model = settings.liveModel || p.defaultModel;
   const cpm = liveCostPerMinute(model);
   $("live-cost-note").textContent = settings.liveProvider === "muse"
@@ -959,6 +956,11 @@ function liveTick() {
     `~$${(cpm * secs / 60).toFixed(3)} this session`;
 }
 async function liveStart() {
+  logLine("live toggle on");
+  // Local voice is the real path: NimbusVoice helper via agent.
+  live.on = true; setLiveState("connecting");
+  showView("popover"); requestLive();
+  return;
   const p = LIVE_PROVIDERS[settings.liveProvider];
   if (settings.liveProvider === "muse") {
     $("live-toggle").checked = false;
@@ -1075,7 +1077,7 @@ function bindLive() {
   $("live-stop").onclick = () => liveEnd("stopped");
   $("live-interrupt").onclick = liveInterrupt;
   $("live-clear-feed").onclick = () => $("live-feed").innerHTML = "";
-  $("live-api-key").disabled = !LIVE_PROVIDERS[settings.liveProvider].key;
+  $("live-api-key").disabled = !LIVE_PROVIDERS[settings.liveProvider]?.key;
   setLiveState("off");
 }
 
@@ -1183,9 +1185,11 @@ function init() {
   $("history-clear").onclick = () => { history = []; saveHistory(); renderHistory(); };
   $("doctor-run").onclick = runDoctor;
 
-  bindSettings(); bindMicTest();
-  bindLive();
-  bindControl();
+  // Capsule first: a throw in any settings/live binder must never
+  // leave the mic/gear/stop buttons dead (click = nothing happens).
+  for (const bind of [bindControl, bindPTT, bindSettings, bindLive, bindMicTest]) {
+    try { bind(); } catch (e) { logLine("bind " + bind.name + " failed: " + (e.message || e)); }
+  }
 
   renderMode();
   renderHistory();
@@ -1198,17 +1202,15 @@ function init() {
 init();
 
 // ---- microphone test (device picker + level meter) -------------------
-async function bindMicTest(){
+function bindMicTest(){
   const sel=$("mic-device"); if(!sel) return;
   sel.value=settings.micDevice||"";
   sel.onchange=()=>{settings.micDevice=sel.value;saveSettings();};
-  try{
-    const devs=await navigator.mediaDevices.enumerateDevices();
-    for(const d of devs.filter(d=>d.kind==="audioinput"&&d.deviceId))
-      sel.appendChild(new Option(d.label||"Microphone",d.deviceId));
-    sel.value=settings.micDevice||"";
-  }catch{}
+  // Handler first: enumerateDevices can hang in WebView2 and used to
+  // leave this button with no handler at all (click = nothing).
   $("mic-test").onclick=async()=>{
+    logLine("mic test clicked");
+    $("mic-status").textContent="Starting microphone test…";
     const st=$("mic-status");
     if(tauriInvoke){ // test the real NimbusVoice helper, not WebView mic
       try{
@@ -1252,4 +1254,10 @@ async function bindMicTest(){
       st.textContent="Microphone blocked: "+e.name+". Windows Settings > Privacy > Microphone: allow desktop apps, then retry.";
     }
   };
+  Promise.race([navigator.mediaDevices?.enumerateDevices() || [],
+    new Promise(r => setTimeout(() => r([]), 2500))]).then(devs => {
+    for(const d of (devs||[]).filter(d=>d.kind==="audioinput"&&d.deviceId))
+      sel.appendChild(new Option(d.label||"Microphone",d.deviceId));
+    sel.value=settings.micDevice||"";
+  }).catch(()=>{});
 }

@@ -909,6 +909,8 @@ class H(BaseHTTPRequestHandler):
             if not OWNER or m.get("owner") != OWNER:
                 return self.send_json({"error":"owner_only"},403)
             action = m.get("action")
+            if action in ("start","voice_test","voice_diag","listen","mute","end"):
+                LIVE.note("model action: "+str(action))
             if action == "voice_diag":
                 return self.send_json(LIVE.diagnostics())
             if action == "voice_test":

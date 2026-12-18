@@ -59,31 +59,33 @@ button:disabled{opacity:.45;cursor:default}
 .dot.orange{background:var(--canopy)}.dot.grey{background:var(--ink3)}
 .dot.red{background:var(--cutaway)}
 
-/* the Drop: teardrop companion (mac DropShape geometry) */
-.drop{position:relative;display:inline-block;width:16px;height:16px;flex:none;
-  filter:drop-shadow(0 2px 5px rgba(255,98,51,.45))}
-.drop::before{content:"";position:absolute;inset:0;
-  background:linear-gradient(135deg,var(--canopy-hi),var(--canopy) 55%,var(--canopy-deep));
-  clip-path:path("M1.7 1.7 L10.5 4.2 A5.2 5.2 0 1 1 4.2 10.5 Z")}
-.drop.big{width:28px;height:28px}
-.drop.big::before{clip-path:path("M3 3 L18.43 7.34 A9 9 0 1 1 7.34 18.43 Z")}
-.drop::after{content:"";position:absolute;left:38%;top:34%;width:26%;height:26%;
-  border-radius:50%;background:rgba(255,255,255,.38);transform:rotate(-20deg)}
-.drop.paused::before,.drop.waiting::before{
-  background:linear-gradient(135deg,#ffd27a,var(--hold) 55%,var(--hold-deep))}
-.drop.error::before{background:linear-gradient(135deg,#ff8fa8,var(--cutaway) 60%,var(--cutaway))}
-.drop .glyph{position:absolute;inset:0;display:grid;place-items:center;color:#fff;
-  font-weight:800;font-size:11px;z-index:1}
-.drop.listening{animation:drop-breathe 1.6s ease-in-out infinite}
-.drop.thinking::before{background:linear-gradient(115deg,var(--canopy-hi),var(--canopy) 40%,#ffd9c9 50%,var(--canopy) 60%,var(--canopy-deep));
-  background-size:220% 100%;animation:drop-shimmer 1.4s linear infinite}
-.drop.working,.drop.acting{animation:drop-bob .9s ease-in-out infinite}
-.drop.error{animation:drop-shake .4s ease-in-out 1}
-@keyframes drop-breathe{50%{transform:scale(1.12)}}
-@keyframes drop-shimmer{to{background-position:-220% 0}}
-@keyframes drop-bob{50%{transform:translate(2px,-2px) rotate(4deg)}}
-@keyframes drop-shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
-@media (prefers-reduced-motion:reduce){.drop{animation:none!important}}
+/* Nimbus orb companion: sky blue to coral glowing orb */
+.orb{position:relative;display:inline-block;width:18px;height:18px;flex:none;border-radius:50%;
+  background:radial-gradient(circle at 32% 28%,#d8f4ff,#7fd0ff 34%,#4aaafb 55%,#b18cff 78%,#ff9283);
+  box-shadow:0 0 10px #4aaafb88,0 0 22px #ff928355,inset 0 1px 3px #fff}
+.orb.big{width:34px;height:34px}
+.orb::after{content:"";position:absolute;left:24%;top:16%;width:30%;height:22%;
+  border-radius:50%;background:rgba(255,255,255,.75);transform:rotate(-18deg)}
+.orb.paused,.orb.waiting{background:radial-gradient(circle at 32% 28%,#fff3d6,#ffd27a 45%,#f5a623 80%);
+  box-shadow:0 0 10px #f5a62388}
+.orb.error{background:radial-gradient(circle at 32% 28%,#ffe3ec,#ff8fa8 45%,#ff5c8a 80%);
+  box-shadow:0 0 12px #ff5c8a99}
+.orb.done{background:radial-gradient(circle at 32% 28%,#e2fff0,#7fe7b2 45%,#2fbf71 80%)}
+.orb .glyph{position:absolute;inset:0;display:grid;place-items:center;color:#fff;
+  font-weight:800;font-size:12px;z-index:1;text-shadow:0 1px 3px #0006}
+.orb.listening{animation:orb-breathe 1.6s ease-in-out infinite}
+.orb.listening::before{content:"";position:absolute;inset:-7px;border-radius:50%;
+  border:2px solid #4aaafb66;animation:orb-ring 1.6s ease-out infinite}
+.orb.thinking{background:linear-gradient(115deg,#7fd0ff,#4aaafb 35%,#ffe9ae 50%,#b18cff 65%,#ff9283);
+  background-size:220% 100%;animation:orb-shimmer 1.4s linear infinite}
+.orb.working,.orb.acting{animation:orb-trail .9s ease-in-out infinite}
+.orb.error{animation:orb-shake .4s ease-in-out 1}
+@keyframes orb-breathe{50%{transform:scale(1.14)}}
+@keyframes orb-ring{from{transform:scale(.7);opacity:1}to{transform:scale(1.35);opacity:0}}
+@keyframes orb-shimmer{to{background-position:-220% 0}}
+@keyframes orb-trail{50%{transform:translate(3px,-2px);box-shadow:-8px 3px 14px #4aaafb66,0 0 18px #ff928366}}
+@keyframes orb-shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){.orb,.orb::before{animation:none!important}}
 
 /* popover header */
 .pop-header{display:flex;align-items:center;gap:8px;padding-bottom:10px}
@@ -99,7 +101,7 @@ button:disabled{opacity:.45;cursor:default}
 .ask-field:focus-within{border:1.5px solid rgba(255,98,51,.6)}
 .mic-btn{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;
   border:1.4px solid var(--canopy);color:var(--canopy);background:transparent}
-.mic-btn.recording{background:var(--canopy);color:#fff;animation:drop-breathe 1.2s infinite}
+.mic-btn.recording{background:var(--canopy);color:#fff;animation:orb-breathe 1.2s infinite}
 #ask{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:14px;color:var(--ink)}
 #ask::placeholder{color:var(--ink3)}
 .keycap{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--ink2);
@@ -171,7 +173,7 @@ textarea.text-field{resize:vertical}
   background:var(--sunken);font-size:9px;font-weight:800;color:var(--canopy);z-index:1}
 .steps li.done .glyph,.steps li.active .glyph{background:var(--canopy-soft)}
 .steps li.active .glyph::after{content:"";width:6px;height:6px;border-radius:50%;
-  background:var(--canopy);animation:drop-breathe 1.2s infinite}
+  background:var(--canopy);animation:orb-breathe 1.2s infinite}
 .steps li.waiting .glyph{border:2px solid var(--hold);width:13px;height:13px;margin:0 2px}
 .steps li.todo{color:var(--ink3)}
 .steps li.todo .glyph{border:1px solid var(--ink3);width:14px;height:14px;margin:0 1.5px}
@@ -290,9 +292,7 @@ textarea.text-field{resize:vertical}
 .ob-pill{position:absolute;background:rgba(255,255,255,.82);color:#15171c;font-weight:600;
   font-size:14px;border-radius:999px;padding:8px 18px;box-shadow:0 4px 14px rgba(21,23,28,.10)}
 :root[data-theme="dark"] .ob-pill{background:rgba(255,255,255,.14);color:#fff}
-.ob-drop{position:absolute;left:50%;bottom:26px;width:64px;height:64px;margin-left:-24px;
-  filter:drop-shadow(0 10px 22px rgba(227,74,28,.45))}
-.ob-drop::before{clip-path:path("M6.9 6.9 L42.1 16.8 A20.6 20.6 0 1 1 16.8 42.1 Z")}
+.ob-drop{position:absolute;left:50%;bottom:26px;width:70px;height:70px;margin-left:-35px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#d8f4ff,#7fd0ff 34%,#4aaafb 55%,#b18cff 78%,#ff9283);box-shadow:0 0 28px #4aaafb88,0 10px 22px #ff928355,inset 0 2px 6px #fff}
 .ob-body-wrap{padding:22px 34px 26px}
 .ob-steps{display:flex;align-items:center;gap:12px;font-size:13px}
 #ob-dashes{display:inline-flex;gap:6px}

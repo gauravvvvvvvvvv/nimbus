@@ -234,10 +234,14 @@ class Live:
             if self.children.get("screen") is proc:
                 self.stop("Screen capture stopped. Check your display or private app.")
 
+    def note(self,line):
+        self._voice_log(line)
+
     def voice_test(self):
         """Settings test: spawn ONLY the mic helper (no screen/brain),
         report helper path/state/level/last error. Auto-stops in 15s."""
         with self.guard:
+            self._voice_log("voice_test requested")
             if self.token:
                 return {**self.diagnostics(),"note":"Live already running"}
             proc=self.children.get("mic")

@@ -19,9 +19,7 @@
     <button id="end-control" title="Stop and end session (Esc twice)" aria-label="Stop and end session"><span></span></button>
   </div>
   <button id="cloud-button" aria-label="Nimbus menu" title="Nimbus menu · Models, screen, and history">
-    <svg width="45" height="44" viewBox="0 0 48 48"><defs>
-      <linearGradient id="glow" x2="0" y2="1"><stop stop-color="#a6eeff"/><stop offset=".47" stop-color="#75bfff"/><stop offset="1" stop-color="#c1cfdf"/></linearGradient>
-    </defs><path fill="url(#glow)" stroke="#fff9" d="M24 3q6 0 9 6 7-1 8 8 8 7 0 14 0 9-9 9-8 9-16 0-9 0-9-9-8-7 0-14Q8 8 15 9q3-6 9-6Z"/></svg>
+    <svg width="45" height="44" viewBox="0 0 48 48"><defs><radialGradient id="orb" cx="35%" cy="30%"><stop stop-color="#d8f4ff"/><stop offset=".4" stop-color="#7fd0ff"/><stop offset=".65" stop-color="#4aaafb"/><stop offset=".85" stop-color="#b18cff"/><stop offset="1" stop-color="#ff9283"/></radialGradient></defs><circle cx="24" cy="24" r="17" fill="url(#orb)"/><ellipse cx="17" cy="15" rx="6" ry="4" fill="#ffffffbb" transform="rotate(-18 17 15)"/></svg>
     <span id="meter"><i></i><i></i><i></i><i></i><i></i></span>
   </button>
   <button id="screen-state" hidden title="Show local screen preview">Screen live</button>
@@ -42,7 +40,7 @@
   <!-- ============ Popover (mirrors macOS PopoverView, width 360-420) ============ -->
   <section id="view-popover" class="view active">
     <header class="pop-header">
-      <span id="companion-mini" class="drop idle" aria-hidden="true"></span>
+      <span id="companion-mini" class="orb idle" aria-hidden="true"></span>
       <span class="brand">Nimbus</span>
       <span class="spacer"></span>
       <span class="status"><span id="status-dot" class="dot amber"></span><span id="agent-status">Waiting for you</span></span>
@@ -173,7 +171,7 @@
           <select id="set-appearance" class="mini-select">
             <option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option>
           </select></label>
-        <label class="check-row"><span>Show the buddy<span class="row-sub">The drop that flies to targets and draws</span></span>
+        <label class="check-row"><span>Show the buddy<span class="row-sub">The orb that flies to targets and draws</span></span>
           <span class="switch small"><input type="checkbox" id="set-buddy" checked><span class="track"></span></span></label>
         <label class="check-row"><span>Open Nimbus at login</span>
           <span class="switch small"><input type="checkbox" id="set-autostart"><span class="track"></span></span></label>
@@ -190,7 +188,7 @@
           </div>
           <svg id="overlay-ink" aria-hidden="true"></svg>
           <div id="companion" class="companion idle">
-            <span class="drop big idle" id="companion-drop"></span>
+            <span class="orb big idle" id="companion-drop"></span>
             <span class="status-pill"><span class="dot orange" id="companion-dot"></span><span id="companion-label">Idle</span><span class="pill-stop"></span></span>
           </div>
         </div>
@@ -390,8 +388,8 @@
 
     <div class="pane" data-pane-body="about">
       <div class="about-hero">
-        <img class="logo-img logo-light" src="/src/assets/freefall-logo-light.png" alt="Nimbus">
-        <img class="logo-img logo-dark" src="/src/assets/freefall-logo-dark.png" alt="Nimbus">
+        <img class="logo-img logo-light" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
+        <img class="logo-img logo-dark" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
         <p class="muted">Talk, it clicks. The open-source alternative to OpenAI Skydive, for Windows.</p>
         <p class="fineprint">Esc twice stops everything. Guide never acts. Dry-run is the default.</p>
       </div>
