@@ -145,8 +145,8 @@ button:active{transform:scale(.96)}
 #control{width:300px;max-width:96vw;margin:6px auto;padding:18px 18px 14px;box-sizing:border-box;
  background:rgba(255,255,255,.72);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
  border:1px solid rgba(20,35,55,.08);border-radius:28px;box-shadow:0 18px 44px rgba(20,35,55,.14),inset 0 1px 0 rgba(255,255,255,.7)}
-#cloud-button{width:72px;height:72px;margin:0;border-radius:50%;background:transparent;border:0;cursor:pointer}
-#cloud-button svg{width:64px;height:64px}
+#cloud-button{width:60px;height:60px;margin:0;border-radius:50%;background:transparent;border:0;cursor:pointer}
+#cloud-button svg{width:54px;height:54px}
 #cloud-button.phase-listening{animation:orb-rings 1.4s ease-out infinite,orb-breathe 1.6s ease-in-out infinite}
 #cloud-button.phase-thinking svg{animation:orb-shimmer 1.2s ease-in-out infinite alternate}
 #cloud-button.phase-working,#cloud-button.phase-acting{filter:brightness(1.08) saturate(1.15);animation:orb-breathe .9s ease-in-out infinite}
@@ -199,11 +199,11 @@ button:active{transform:scale(.96)}
    clickable bubbles, status/detail/input are separate small bubbles. */
 html,body{background:transparent!important}
 #control{background:none!important;border:none!important;box-shadow:none!important;
- backdrop-filter:none!important;position:relative;width:260px;margin:0 auto;padding:0 0 8px;overflow:visible}
+ backdrop-filter:none!important;position:relative;width:238px;margin:0 auto;padding:0 0 8px;overflow:visible}
 #handle{width:auto;height:auto;background:none!important;box-shadow:none!important;border-radius:0;margin:0}
 #cloud-button{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:3;
- width:72px;height:72px;margin:0;border-radius:50%;background:transparent;border:0;cursor:pointer;padding:0}
-.orb-live{position:relative;display:block;width:64px;height:64px;margin:4px auto;border-radius:50%;overflow:hidden;
+ width:60px;height:60px;margin:0;border-radius:50%;background:transparent;border:0;cursor:pointer;padding:0}
+.orb-live{position:relative;display:block;width:54px;height:54px;margin:4px auto;border-radius:50%;overflow:hidden;
  background:radial-gradient(circle at 35% 28%,#aee6ff,#4db8ff 42%,#1f7fe8 74%,#5b54d6);
  box-shadow:inset 0 -10px 18px rgba(50,40,160,.35),inset 0 8px 14px rgba(255,255,255,.5),0 8px 22px rgba(31,127,232,.38)}
 .orb-live .blob{position:absolute;border-radius:50%;filter:blur(6px);opacity:.9;will-change:transform}
@@ -229,25 +229,25 @@ html,body{background:transparent!important}
 #cloud-button.phase-done .blob{animation-duration:8s}
 #cloud-button.phase-error .orb-live{filter:hue-rotate(-42deg) saturate(1.4);animation:orb-shake .4s ease-in-out 3}
 @keyframes orb-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
-#orb-actions{position:absolute;left:0;right:0;top:0;height:124px;pointer-events:none;z-index:4}
+#orb-actions{position:absolute;left:0;right:0;top:0;height:108px;pointer-events:none;z-index:4}
 #orb-actions button{position:absolute;pointer-events:auto;width:auto;height:auto;
  background:rgba(255,255,255,.94)!important;color:#1d1d1f!important;border:1px solid rgba(0,0,0,.06);
  border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;
  box-shadow:0 4px 14px rgba(30,40,80,.16);cursor:pointer;display:block}
 #orb-actions button:hover{background:#fff!important;animation-play-state:paused}
-#microphone{left:0;top:62px;animation:orbit-a 7s ease-in-out infinite}
-#capsule-settings{right:0;top:62px;animation:orbit-b 7s ease-in-out infinite}
-#end-control{right:10px;top:102px;animation:orbit-c 7s ease-in-out infinite;color:#c62f3b!important}
+#microphone{left:0;top:50px;animation:orbit-a 7s ease-in-out infinite}
+#capsule-settings{right:0;top:50px;animation:orbit-b 7s ease-in-out infinite}
+#end-control{right:8px;top:86px;animation:orbit-c 7s ease-in-out infinite;color:#c62f3b!important}
 @keyframes orbit-a{0%,100%{transform:translate(0,0)}25%{transform:translate(6px,-8px)}50%{transform:translate(11px,0)}75%{transform:translate(6px,7px)}}
 @keyframes orbit-b{0%,100%{transform:translate(0,0)}25%{transform:translate(-6px,7px)}50%{transform:translate(-11px,0)}75%{transform:translate(-6px,-8px)}}
 @keyframes orbit-c{0%,100%{transform:translate(0,0)}50%{transform:translate(-8px,-5px)}}
-#orb-status{margin:140px auto 0;width:fit-content;max-width:230px;background:rgba(255,255,255,.94);
+#orb-status{margin:116px auto 0;width:fit-content;max-width:230px;background:rgba(255,255,255,.94);
  border-radius:999px;padding:5px 14px;font-size:15px;font-weight:600;text-align:center;
  box-shadow:0 4px 14px rgba(30,40,80,.14)}
 #orb-detail{margin:6px auto 0;width:fit-content;max-width:238px;background:rgba(255,255,255,.86);
  border-radius:14px;padding:4px 11px;font-size:12px;text-align:center;box-shadow:0 3px 10px rgba(30,40,80,.10)}
 #orb-detail:empty{display:none}
-#capsule{width:244px;height:40px;margin:8px auto 0;padding:0 16px;display:flex;align-items:center;
+#capsule{width:224px;height:38px;margin:8px auto 0;padding:0 16px;display:flex;align-items:center;
  background:rgba(255,255,255,.94)!important;border:1px solid rgba(0,0,0,.06);border-radius:999px;
  box-shadow:0 4px 14px rgba(30,40,80,.14);color:#1c2b3a}
 #toast{max-width:224px;font-size:12px;padding:7px 13px;border-radius:999px;bottom:8px}

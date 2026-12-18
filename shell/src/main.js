@@ -336,18 +336,18 @@ let previousHeight=0, previousSheet=false, messageTimer, previewTick=0;
 const visible = id => !$(id).hidden;
 function sizeBar() {
   const sheet=document.body.classList.contains("sheet-open");
-  let h=sheet?716:264;
+  let h=sheet?716:224;
   if (!sheet) {
     // Measure the real DOM instead of guessing heights: consent/confirm
     // cards vary with text length and font scaling, and a guessed height
     // clipped the Confirm/Cancel buttons off the bottom of the window.
-    let bottom=Math.ceil($("orb-actions").getBoundingClientRect().bottom); // orb + status + input + actions
+    let bottom=Math.ceil($("capsule").getBoundingClientRect().bottom);
     for (const id of ["turn-message","quick-menu","live-consent","preview-panel","call-card"]) {
       if (visible(id)) bottom=Math.max(bottom,$(id).getBoundingClientRect().bottom);
     }
     if (!$("confirm-pill").classList.contains("hidden"))
       bottom=Math.max(bottom,$("confirm-pill").getBoundingClientRect().bottom);
-    h=Math.max(264,Math.ceil(bottom)+14);
+    h=Math.max(224,Math.ceil(bottom)+12);
   }
   if(h!==previousHeight || sheet!==previousSheet) {
     previousHeight=h; previousSheet=sheet;
@@ -1165,7 +1165,7 @@ function init() {
 }
 init();
 if(settings.liveAuto!==false && localStorage.getItem("nimbus.liveConsent")==="1"){
-  callMode=true; setTimeout(()=>{ if(!session&&!starting) beginVoice(); },1200);
+  callMode=false; setTimeout(()=>{ if(!session&&!starting) beginVoice(); },1200);
 }
 
 // ---- microphone test (device picker + level meter) -------------------
@@ -1175,7 +1175,7 @@ function bindMicTest(){
   sel.onchange=()=>{settings.micDevice=sel.value;saveSettings();};
   const la=$("set-live-auto");
   if(la){la.checked=settings.liveAuto!==false;la.onchange=()=>{settings.liveAuto=la.checked;saveSettings();
-    if(la.checked&&localStorage.getItem("nimbus.liveConsent")==="1"&&!session){callMode=true;beginVoice();}};}
+    if(la.checked&&localStorage.getItem("nimbus.liveConsent")==="1"&&!session){callMode=false;beginVoice();}};}
   const snd=$("set-sounds"),vol=$("set-sound-volume");
   if(snd){snd.checked=settings.sounds!==false;snd.onchange=()=>{settings.sounds=snd.checked;saveSettings();uiSound("confirm");};}
   if(vol){vol.value=settings.soundVolume??50;vol.oninput=()=>{settings.soundVolume=+vol.value;saveSettings();};}
