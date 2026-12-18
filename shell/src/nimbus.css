@@ -246,3 +246,15 @@ button:active{transform:scale(.96)}
  box-shadow:0 4px 14px rgba(30,40,80,.14);padding:3px 6px}
 #toast{max-width:224px;font-size:12px;padding:7px 13px;border-radius:999px;bottom:8px}
 .orb-live{background:radial-gradient(circle at 35% 28%,#c9efff,#63c2ff 40%,#2f8df6 72%,#6a63e8)}
+
+/* Cards replace the bubbles, never overlap them; no black start */
+html,body{background:transparent!important}
+#control:has(.float-card:not([hidden])) #orb-status,
+#control:has(.float-card:not([hidden])) #orb-detail,
+#control:has(.float-card:not([hidden])) #command-row,
+#control:has(.float-card:not([hidden])) #orb-actions{display:none!important}
+#control:has(.float-card:not([hidden])) #cloud-button{position:relative;left:auto;top:auto;transform:none;margin:4px auto 0;display:block}
+.float-card{position:relative;width:240px;margin:10px auto 4px;background:rgba(255,255,255,.96);
+ border:1px solid rgba(0,0,0,.06);border-radius:20px;padding:14px 16px;box-shadow:0 8px 24px rgba(30,40,80,.18)}
+.float-card h2{font-size:16px;margin:0 0 6px}
+.float-card p{font-size:13px;margin:0 0 10px;color:#444}
