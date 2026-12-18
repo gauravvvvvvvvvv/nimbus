@@ -168,6 +168,22 @@ async def main():
         await expect_fail(
             Console(RELAY, token=saved["session_token"],
                     room=saved["room"], secret=saved["secret"]), "token_invalid")
+        # Disconnect -> new code -> pair again (agent_online must be true).
+        code2 = status["login_code"]
+        c2 = await Console(RELAY, login_code=code2).connect(pair_timeout=10)
+        await c2.status(); assert (await c2.wait_for("status", 10))["ok"]
+        print("re-pair after revoke ok")
+        # New code WHILE connected: must rotate immediately, not ignore.
+        with open(command_file, "w") as f:
+            json.dump({"id": "test-newcode-1", "action": "new_code"}, f)
+        await asyncio.sleep(3)
+        status = json.load(open(status_file))
+        print("after new_code:", status["sign_in_state"], status["login_code"])
+        assert status["login_code"] and status["login_code"] != code2
+        assert status["connected_to_muse"] is None
+        c3 = await Console(RELAY, login_code=status["login_code"]).connect(pair_timeout=10)
+        await c3.status(); assert (await c3.wait_for("status", 10))["ok"]
+        print("new_code while connected -> re-pair ok")
         print("SIGN-IN LOOP OK")
     finally:
         for p in procs:

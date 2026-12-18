@@ -12,9 +12,9 @@
 // (see packaging/ZERO-SETUP.md). Browser console keeps graceful offline
 // state. API keys are never persisted here.
 const $ = (id) => document.getElementById(id);
-const LS_SETTINGS = "freefall.settings.v1";
-const LS_HISTORY = "freefall.history.v1";
-const LS_ONBOARDED = "freefall.onboarded.v1";
+const LS_SETTINGS = "nimbus.settings.v1";
+const LS_HISTORY = "nimbus.history.v1";
+const LS_ONBOARDED = "nimbus.onboarded.v1";
 
 const DEFAULTS = {
   mode: "dry-run", scope: "whole", privateApp: "",
@@ -108,10 +108,27 @@ function saveSettings() {
 function saveHistory() {
   localStorage.setItem(LS_HISTORY, JSON.stringify(history.slice(0, 100)));
 }
-function toast(msg) {
-  if (!document.body.classList.contains("sheet-open")) {message(msg);return;}
-  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
-  setTimeout(() => t.classList.add("hidden"), 3200);
+function toast(msg) {  // in-app notification pill only, no Windows toast
+  uiSound(/pair|connect/i.test(msg)?"pairing":/fail|error|could not/i.test(msg)?"error":"done");
+  const t = $("toast"); t.innerHTML='<span class="orb mini"></span><span></span>';
+  t.lastChild.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t=setTimeout(() => t.classList.add("hidden"), 3200);
+}
+let _audio=null;
+function uiSound(kind){
+  if(settings.sounds===false)return;
+  try{
+    _audio=_audio||new (window.AudioContext||window.webkitAudioContext)();
+    const notes={listening:[660,880],heard:[880],thinking:[520],done:[660,990],
+      error:[220,180],confirm:[740,740],pairing:[587,880,1175]}[kind]||[660];
+    const vol=(settings.soundVolume??50)/100*0.12;
+    notes.forEach((f,i)=>{const o=_audio.createOscillator(),g=_audio.createGain();
+      o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,_audio.currentTime+i*.09);
+      g.gain.linearRampToValueAtTime(vol,_audio.currentTime+i*.09+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,_audio.currentTime+i*.09+.22);
+      o.connect(g).connect(_audio.destination);o.start(_audio.currentTime+i*.09);
+      o.stop(_audio.currentTime+i*.09+.25);});
+  }catch{}
 }
 function logLine(msg) {
   const el = $("task-log");
@@ -316,7 +333,7 @@ function sizeBar() {
     // cards vary with text length and font scaling, and a guessed height
     // clipped the Confirm/Cancel buttons off the bottom of the window.
     let bottom=117; // capsule + orb
-    for (const id of ["turn-message","quick-menu","live-consent","preview-panel"]) {
+    for (const id of ["turn-message","quick-menu","live-consent","preview-panel","call-card"]) {
       if (visible(id)) bottom=Math.max(bottom,$(id).getBoundingClientRect().bottom);
     }
     if (!$("confirm-pill").classList.contains("hidden"))
@@ -375,27 +392,30 @@ function requestLive(){
     return;
   }
   closeExtras();
+  if(localStorage.getItem("nimbus.liveConsent")==="1"){beginVoice();return;}
   if(settings.scope==="private"&&!settings.privateApp){message("Choose an app in Settings → Privacy first.");return;}
   const where=settings.scope==="private"?settings.privateApp:"your primary display";
-  $("live-notice").textContent="Windows listens on this PC and captures "+where+". "+(PROVIDERS[settings.provider]?.label || "Your assistant")+" receives task text and screen frames for AI tasks. Browser searches go directly to the site.";
+  $("live-notice").textContent=(callMode?"Call Muse: your voice goes over the paired relay to Muse, who replies aloud and can act. ":"")+"Windows listens on this PC and captures "+where+". "+(PROVIDERS[settings.provider]?.label || "Your assistant")+" receives task text and screen frames for AI tasks. Browser searches go directly to the site.";
   $("turn-message").hidden=true;
   $("live-consent").hidden=false;sizeBar();
   $("consent-yes").focus();
 }
+let callMode=false;
 async function beginVoice(){
   if(starting||session)return;
   starting=true;closeExtras();message("Starting microphone and screen…",0);
   $("control").classList.add("hearing"); setCompanion("listening");
-  logLine("voice start requested");
+  logLine("voice start requested"); uiSound("listening");
   sessionTarget=settings.scope==="private"?settings.privateApp:"";
   try {
-    const result=await nativeModel({action:"start",private:sessionTarget});
+    const result=await nativeModel({action:callMode?"call_start":"start",private:sessionTarget});
+    if(callMode){$("call-card").hidden=false;sizeBar();}
     if(!starting){await nativeModel({action:"end"});return;}
     session=result.token;starting=false;
     pollVoice();
   }catch(e){resetVoice();setCompanion("error");
     logLine("voice start failed: " + (e.message||e));
-    message("Mic failed: "+(e.message||String(e)),8000);}
+    uiSound("error"); message("Mic failed: "+(e.message||String(e)),8000);}
 }
 async function pollVoice(){
   if(pollLoop)return;
@@ -412,7 +432,7 @@ async function pollVoice(){
       if(preview&&s.preview&&visible("preview-panel"))$("frame-local").src="data:image/jpeg;base64,"+s.preview;
       $("screen-state").hidden=!s.frames;
       $("screen-state").title="Local screen preview · "+s.frames+" frames";
-      $("control").classList.toggle("hearing",s.listening);
+      $("control").classList.toggle("hearing",s.listening); $("mic-indicator").hidden=!s.listening||s.muted; $("mic-indicator").textContent=s.muted?"○ Mic muted":"● Mic on";
       $("control").classList.toggle("muted-mic",s.muted);
       $("microphone").title=s.muted?"Resume microphone":"Mute microphone";
       $("microphone").setAttribute("aria-label",$("microphone").title);
@@ -420,7 +440,11 @@ async function pollVoice(){
       $("cloud-button").style.setProperty("--pulse",String(1+Math.min(.12,s.level/420)));
       if(!activeTurn)$("command").placeholder=s.muted?"Mic muted":s.partial||(s.listening?"Listening…":"Starting…");
       if(first&&s.listening&&s.frames){first=false;message("Listening · say “open YouTube”",2200);}
+      if(s.call_state)setCompanion(s.call_state==="speaking"?"working":s.call_state==="thinking"?"thinking":"listening");
       for(const [kind,words] of s.events){
+        if(kind==="muse"||kind==="heard"){ uiSound(kind==="muse"?"done":"heard");
+          const b=document.createElement("div");b.className="bubble "+kind;b.textContent=words;
+          $("call-transcript").appendChild(b);$("call-card").hidden=false;sizeBar();continue;}
         if(kind!=="command"){if(!activeTurn)message(words,1300);continue;}
         if(/^(stop|stop listening|end session|cancel task)[.!]?$/i.test(words.trim())){await endControl();break;}
         if(!$("confirm-pill").classList.contains("hidden")){
@@ -441,7 +465,7 @@ function bindControl(){
   $("handle").onmousedown=()=>shell("drag_pill");
   $("microphone").onclick=requestLive;
   $("consent-no").onclick=closeExtras;
-  $("consent-yes").onclick=beginVoice;
+  $("consent-yes").onclick=()=>{localStorage.setItem("nimbus.liveConsent","1");beginVoice();};
   $("end-control").onclick=endControl;
   $("cloud-button").onclick=()=>{
     const opening=!visible("quick-menu");
@@ -452,6 +476,9 @@ function bindControl(){
     closeExtras();$("preview-panel").hidden=!opening;sizeBar();
   };
   $("hide-preview").onclick=closeExtras;
+  $("menu-call").onclick=()=>{callMode=true;closeExtras();requestLive();};
+  $("call-end").onclick=async()=>{callMode=false;$("call-card").hidden=true;await endControl();};
+  $("call-interrupt").onclick=()=>nativeModel({action:"mute",session}).catch(()=>{});
   $("menu-model").onclick=openModels;
   $("menu-history").onclick=()=>showView("history");
   $("menu-settings").onclick=()=>{showView("settings");showPane("general");};
@@ -817,7 +844,7 @@ async function runDoctor() {
     "Relay agent " + (relay?.connected ? "connected, code ready"
       : "offline"),
     relay?.error || (relay?.log_tail || []).join(" | ")
-      || "check ~/.freefall/logs/relay.log"]);
+      || "check the Doctor pane"]);
   rows.push([true, "Settings storage: localStorage prototype",
     "shell: config file + Credential Manager for keys"]);
   const list = $("doctor-list"); list.innerHTML = "";
@@ -1030,7 +1057,7 @@ function handleLiveEvent(ev) {
     setLiveState("acting");
   }
 }
-window.__freefallLive = { handleLiveEvent, setLiveState, liveFeed };
+window.__nimbusLive = { handleLiveEvent, setLiveState, liveFeed };
 async function fetchLiveModels() {
   const p = LIVE_PROVIDERS[settings.liveProvider];
   const status = $("live-fetch-status");
@@ -1208,12 +1235,21 @@ function init() {
 
 }
 init();
+if(settings.liveAuto!==false && localStorage.getItem("nimbus.liveConsent")==="1"){
+  callMode=true; setTimeout(()=>{ if(!session&&!starting) beginVoice(); },1200);
+}
 
 // ---- microphone test (device picker + level meter) -------------------
 function bindMicTest(){
   const sel=$("mic-device"); if(!sel) return;
   sel.value=settings.micDevice||"";
   sel.onchange=()=>{settings.micDevice=sel.value;saveSettings();};
+  const la=$("set-live-auto");
+  if(la){la.checked=settings.liveAuto!==false;la.onchange=()=>{settings.liveAuto=la.checked;saveSettings();
+    if(la.checked&&localStorage.getItem("nimbus.liveConsent")==="1"&&!session){callMode=true;beginVoice();}};}
+  const snd=$("set-sounds"),vol=$("set-sound-volume");
+  if(snd){snd.checked=settings.sounds!==false;snd.onchange=()=>{settings.sounds=snd.checked;saveSettings();uiSound("confirm");};}
+  if(vol){vol.value=settings.soundVolume??50;vol.oninput=()=>{settings.soundVolume=+vol.value;saveSettings();};}
   // Handler first: enumerateDevices can hang in WebView2 and used to
   // leave this button with no handler at all (click = nothing).
   $("mic-test").onclick=async()=>{
@@ -1228,7 +1264,11 @@ function bindMicTest(){
           " | state: "+d.state+" | recognizer: "+(d.recognizer||"?")+
           (d.spawn_error?" | spawn: "+d.spawn_error:"")+
           (d.last_error?" | error: "+d.last_error:"")+
-          " | log: "+d.log_file;};
+          " | log: "+d.log_file;
+          if(d.stt)$("stt-status").textContent="Speech model: "+d.stt.engine+
+            (d.stt.ready?" ready (offline)":" "+(d.stt.status||"")+" "+
+            Math.round((d.stt.progress||0)*100)+"% of "+d.stt.model_mb+" MB"+
+            (d.stt.error?" error: "+d.stt.error:""));};
         show();
         const t0=Date.now();
         const tick=async()=>{ try{d=await nativeModel({action:"voice_diag"});}catch{}

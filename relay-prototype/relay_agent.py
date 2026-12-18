@@ -71,7 +71,8 @@ import e2e as _e2e
 E2E_ON = True
 _PAYLOAD_TYPES = {"task", "status", "observe", "planner_reply",
                   "task_ack", "stopped", "planner_request",
-                  "planner_reply_ack"}
+                  "planner_reply_ack", "voice_utterance", "voice_reply",
+                  "voice_reply_ack"}
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no lookalikes
 
 
@@ -329,6 +330,20 @@ class RelayAgent:
                 "id": m.get("id"), "lines": m.get("lines", "")})
             await self.send({"type": "planner_reply_ack",
                              "ok": code == 200, "id": m.get("id"), **resp})
+        elif t == "voice_reply":
+            # Call Muse: Muse speaks in app; optional task runs scoped.
+            if not (self.permits("planner") and self.permits("observe")):
+                return
+            code, resp = await asyncio.to_thread(http, "/muse/voice-reply", {
+                "id": m.get("id"), "text": m.get("text", "")})
+            if m.get("task"):
+                mode = m.get("mode", "dry-run")
+                if mode in ("dry-run", "guide", "drive") and self.permits(mode):
+                    await asyncio.to_thread(http, "/muse/task", {
+                        "text": m["task"], "mode": mode, "remote": True}, 35)
+                    asyncio.create_task(self.stream_status())
+            await self.send({"type": "voice_reply_ack",
+                             "ok": code == 200, "id": m.get("id")})
 
     async def stream_status(self):
         """Push status/log changes while a task runs (max ~2 min)."""
@@ -363,6 +378,21 @@ class RelayAgent:
                     and self.permits("planner") and self.permits("observe")):
                 await self.send(req)
 
+    async def voice_pump(self):
+        """Call Muse utterances (WAV b64, E2E) -> console."""
+        while True:
+            if not (self.channel and self.permits("planner")
+                    and self.permits("observe")):
+                await asyncio.sleep(.5); continue
+            try:
+                code, item = await asyncio.to_thread(
+                    http, "/muse/voice-next", None, 30)
+            except Exception:
+                await asyncio.sleep(1); continue
+            if code == 200 and item.get("type") == "voice_utterance":
+                log(f"voice utterance {item.get('duration_ms')}ms -> Muse")
+                await self.send(item)
+
     async def command_pump(self):
         """Shell buttons write relay-command.json {id, action}:
         new_code (Connect Muse) or revoke (disconnect Muse)."""
@@ -387,8 +417,15 @@ class RelayAgent:
                     self.rotate = True
                     if self.ws:
                         await self.ws.close()
-            elif cmd.get("action") == "new_code" and LOGIN_MODE \
-                    and not self.session:
+            elif cmd.get("action") == "new_code" and LOGIN_MODE:
+                # Always rotate, even mid-session: user disconnect +
+                # new code must never wait on Muse or get ignored
+                # (old guard `and not self.session` silently dropped it).
+                log("new_code requested: revoking + rotating room/code")
+                try:
+                    await self.send({"type": "revoke_session",
+                                     "reason": "new code requested in app"})
+                except Exception: pass
                 self.rotate = True
                 if self.ws:
                     await self.ws.close()
@@ -439,6 +476,7 @@ class RelayAgent:
             self.write_status(True)
             print("[relay-agent] connected", flush=True)
             pump = asyncio.create_task(self.planner_pump())
+            voice_pump = asyncio.create_task(self.voice_pump())
             cmd_pump = asyncio.create_task(self.command_pump())
             try:
                 async for raw in ws:
@@ -545,6 +583,7 @@ class RelayAgent:
                     await asyncio.to_thread(http, "/muse/stop", {})
                 self.pending = None
                 pump.cancel()
+                voice_pump.cancel()
                 cmd_pump.cancel()
                 self.ws = None
                 self.session = None
@@ -569,7 +608,19 @@ class RelayAgent:
                 self.fresh_login_code()
                 delay = 1.0
                 continue
-            await asyncio.sleep(delay + random.uniform(0, delay / 2))
+            # Commands must land even while socket is down/backing off.
+            try:
+                cmd = json.load(open(COMMAND_FILE))
+                if cmd.get("id") and cmd["id"] != self._command_id and \
+                        cmd.get("action") in ("revoke", "new_code") and LOGIN_MODE:
+                    self._command_id = cmd["id"]
+                    log(f"command while offline: {cmd['action']} -> rotate")
+                    self.fresh_login_code()
+                    delay = 1.0
+                    continue
+            except Exception:
+                pass
+            await asyncio.sleep(min(delay, 2) + random.uniform(0, .5))
             delay = min(delay * 2, 15)
 
 

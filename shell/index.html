@@ -30,8 +30,14 @@
     <div><button id="consent-no">Cancel</button><button id="consent-yes">Start Live</button></div>
   </section>
   <section class="float-card" id="quick-menu" hidden>
-    <button id="menu-model">Models &amp; Muse</button><button id="menu-history">Recent tasks</button>
+    <button id="menu-call">Call Muse</button><button id="menu-model">Models &amp; Muse</button><button id="menu-history">Recent tasks</button>
     <button id="menu-settings">Settings</button><button id="menu-quit">Quit Nimbus</button>
+  </section>
+  <section class="float-card" id="call-card" hidden>
+    <h2>Call Muse</h2>
+    <div id="call-transcript" aria-live="polite"></div>
+    <p class="fineprint">Utterance based, not realtime: speak, pause, Muse replies and acts.</p>
+    <div><button id="call-interrupt">Interrupt</button><button id="call-end">End call</button></div>
   </section>
   <section id="preview-panel" class="float-card" hidden><img id="frame-local" alt="Live screen preview on this PC"><button id="hide-preview">Hide preview</button></section>
 </main>
@@ -153,18 +159,14 @@
       <span id="settings-saved" class="muted small"></span>
     </header>
     <nav class="settings-nav" id="settings-nav" role="tablist" aria-label="Settings panes">
-      <button data-pane="general" class="active"><span class="pane-icon grey">&#9881;</span>General</button>
+      <button data-pane="models" class="active"><span class="pane-icon blue">&#9636;</span>Models</button>
       <button data-pane="voice"><span class="pane-icon orange">&#127908;</span>Voice</button>
-      <button data-pane="models"><span class="pane-icon blue">&#9636;</span>Models</button>
       <button data-pane="safety"><span class="pane-icon amber">&#128737;</span>Safety</button>
-      <button data-pane="shortcuts"><span class="pane-icon grey">&#8984;</span>Shortcuts</button>
-      <button data-pane="privacy"><span class="pane-icon green">&#128274;</span>Privacy</button>
-      <button data-pane="remote"><span class="pane-icon blue">&#128241;</span>Remote</button>
       <button data-pane="doctor"><span class="pane-icon green">&#10010;</span>Doctor</button>
       <button data-pane="about"><span class="pane-icon grey">i</span>About</button>
     </nav>
 
-    <div class="pane active" data-pane-body="general">
+    <div class="pane" data-pane-body="general" hidden>
       <h3 class="form-head">Behaviour</h3>
       <div class="form-card">
         <label class="check-row"><span>Appearance<span class="row-sub">Light like the Mac app, or match this PC</span></span>
@@ -210,7 +212,7 @@
 
     <div class="pane" data-pane-body="voice">
       <div>
-      <h3 class="form-head">Live</h3>
+      <div hidden><h3 class="form-head">Live</h3>
       <div class="form-card">
         <p class="fineprint">Live is the always-on voice + screen session: talk, it acts mid-sentence, talk over it to barge in. It needs a realtime model; Muse plans delegated jobs behind it.</p>
         <label class="field-label" for="live-provider">Live provider</label>
@@ -233,30 +235,37 @@
         <label class="check-row"><span>Agent voice in Live</span>
           <span class="switch small"><input type="checkbox" id="set-live-speak"><span class="track"></span></span></label>
       </div>
-      </div><h3 class="form-head">Microphone</h3>
+      </div></div><h3 class="form-head">Call Muse &amp; microphone</h3>
       <div class="form-card">
         <label class="field-label" for="mic-device">Input device</label>
         <select id="mic-device" class="text-field"><option value="">Windows default</option></select>
         <div class="row wrap"><button id="mic-test" class="secondary-btn">Test microphone</button>
         <meter id="mic-level" min="0" max="100" value="0" style="flex:1"></meter></div>
+        <p id="stt-status" class="fineprint">Speech model: checking…</p>
         <p id="mic-status" class="fineprint">If no level moves: Windows Settings &gt; Privacy &gt; Microphone, allow desktop apps, then pick the right input device.</p>
       </div>
       <h3 class="form-head">Push to talk</h3>
       <div class="form-card">
         <label class="field-label" for="set-stt">Speech to text</label>
         <select id="set-stt" class="text-field">
-          <option value="local">On this computer (Whisper / Parakeet)</option>
+          <option value="local">On this computer (Whisper, offline fallback)</option>
           <option value="cloud">Cloud speech model</option>
           <option value="browser">Browser speech (prototype)</option>
         </select>
         <label class="field-label" for="set-stt-lang">Spoken language</label>
         <input id="set-stt-lang" class="text-field" placeholder="auto, en, fr, hi..." autocomplete="off">
+        <label class="check-row"><span>Live voice auto-start<span class="row-sub">Starts listening when Nimbus opens, after first consent</span></span>
+          <span class="switch small"><input type="checkbox" id="set-live-auto" checked><span class="track"></span></span></label>
+        <label class="check-row"><span>UI sounds</span>
+          <span class="switch small"><input type="checkbox" id="set-sounds" checked><span class="track"></span></span></label>
+        <label class="field-label" for="set-sound-volume">Sound volume</label>
+        <input id="set-sound-volume" type="range" min="0" max="100" value="50" class="text-field">
         <label class="check-row"><span>Speak replies</span>
           <span class="switch small"><input type="checkbox" id="set-spoken"><span class="track"></span></span></label>
       </div>
     </div>
 
-    <div class="pane" data-pane-body="models">
+    <div class="pane active" data-pane-body="models">
       <section id="picker">
         <h2>Choose your assistant</h2>
         <p id="model-current" class="muted" aria-live="polite">Checking your selection…</p>
@@ -334,7 +343,7 @@
       </div>
     </div>
 
-    <div class="pane" data-pane-body="shortcuts">
+    <div class="pane" data-pane-body="shortcuts" hidden>
       <h3 class="form-head">Keys</h3>
       <div class="form-card">
         <label class="field-label" for="set-ptt">Talk (hold)</label>
@@ -346,7 +355,7 @@
       </div>
     </div>
 
-    <div class="pane" data-pane-body="privacy">    <div id="private-row" class="hidden">
+    <div class="pane" data-pane-body="privacy" hidden>    <div id="private-row" class="hidden">
       <input id="private-app" class="text-field" placeholder="App name, e.g. notepad" autocomplete="off" aria-label="App to share">
       <p class="fineprint">Only that app's windows are captured and acted on.</p>
     </div>
@@ -367,7 +376,7 @@
       </div>
     </div>
 
-    <div class="pane" data-pane-body="remote">
+    <div class="pane" data-pane-body="remote" hidden>
       <h3 class="form-head">Remote</h3>
       <div class="form-card">
         <p class="fineprint">Muse connects from chat with the login code in
@@ -390,7 +399,7 @@
       <div class="about-hero">
         <img class="logo-img logo-light" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
         <img class="logo-img logo-dark" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
-        <p class="muted">Talk, it clicks. The open-source alternative to OpenAI Skydive, for Windows.</p>
+        <p class="muted">Talk to Muse, it acts on your PC. Voice control for Windows, with offline speech fallback.</p>
         <p class="fineprint">Esc twice stops everything. Guide never acts. Dry-run is the default.</p>
       </div>
     </div>

@@ -17,7 +17,7 @@ shutil.copytree("brainlib",py/"Lib/site-packages",dirs_exist_ok=True)
 (root/"bin").mkdir(exist_ok=True)
 shutil.copy("repo/clients/target/release/freefall-windows.exe",root/"bin")
 shutil.copytree("shell/src-tauri/agent",root/"agent",dirs_exist_ok=True)
-for name in ("muse_agent.py","relay_agent.py","e2e.py","permissions.py","live_local.py"):
+for name in ("muse_agent.py","relay_agent.py","e2e.py","permissions.py","live_local.py","stt_local.py"):
  shutil.copy("relay-prototype/"+name,root/"agent")
  shutil.copy("relay-prototype/"+name,"shell/src-tauri/agent")
 shutil.copy("shell/src-tauri/target/release/freefall-windows-shell.exe",root/"Nimbus.exe")

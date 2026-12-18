@@ -505,8 +505,7 @@ async fn model_action(mut data: serde_json::Value) -> Result<String,String> {
 }
 
 #[tauri::command]
-fn attention(app: tauri::AppHandle, pairing: bool) {
-    use tauri_plugin_notification::NotificationExt;
+fn attention(app: tauri::AppHandle, _pairing: bool) { // in-app pill only, no Windows toast
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_always_on_top(true);
         let _ = w.show();
@@ -514,9 +513,6 @@ fn attention(app: tauri::AppHandle, pairing: bool) {
         let _ = w.request_user_attention(Some(tauri::UserAttentionType::Critical));
         let _ = w.set_focus();
     }
-    let _ = app.notification().builder().title("Nimbus")
-        .body(if pairing {"Muse wants to connect. Review permissions in Nimbus."}
-              else {"An action needs your approval in Nimbus."}).show();
 }
 
 #[tauri::command]
@@ -553,7 +549,6 @@ fn main() {
                 let _ = w.set_focus();
             }
         }))
-        .plugin(tauri_plugin_notification::init())
         .manage(Sidecars::default())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(

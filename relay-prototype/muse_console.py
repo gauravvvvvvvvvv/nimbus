@@ -28,7 +28,7 @@ DEFAULT_SCOPES = ["observe", "dry-run", "guide", "planner"]
 # disables). Payloads queue until the agent's e2e_hello arrives.
 import e2e as _e2e
 E2E_ON = True
-_PAYLOAD_TYPES = {"task", "status", "observe", "planner_reply", "stop"}
+_PAYLOAD_TYPES = {"task", "status", "observe", "planner_reply", "stop", "voice_reply"}
 TOKEN_FILE = os.environ.get(
     "FREEFALL_TOKEN_FILE",
     os.path.join(os.path.expanduser("~"), ".freefall", "muse-session.json"))
@@ -206,6 +206,10 @@ class Console:
     async def revoke_token(self):
         await self.send({"type": "revoke_token"})
 
+    async def voice_reply(self, rid, text, task=None, mode="dry-run"):
+        await self.send({"type": "voice_reply", "id": rid, "text": text,
+                         "task": task, "mode": mode})
+
     async def planner_reply(self, rid, lines):
         await self.send({"type": "planner_reply", "id": rid, "lines": lines})
 
@@ -219,6 +223,35 @@ class Console:
         if self.ws:
             await self.ws.close()
 
+
+def transcribe_voice(ev):
+    """Save utterance WAV; transcribe if whisper-cli/module present.
+    Else transcript=None: Muse reads the saved file / asks repeat.
+    Honest latency: utterance-based, not realtime duplex."""
+    import shutil, subprocess
+    d = os.path.join(os.path.expanduser("~"), ".freefall", "voice")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, f"{ev.get('id','utt')}.wav")
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(ev.get("audio_b64", "")))
+    out = {"type": "voice_utterance", "id": ev.get("id"),
+           "duration_ms": ev.get("duration_ms"), "wav": path,
+           "transcript": None}
+    cli = shutil.which("whisper-cli") or os.path.expanduser(
+        "~/.freefall/stt/whisper-cli")
+    model = os.path.expanduser("~/.freefall/stt/ggml-small.en-q5_1.bin")
+    if os.path.exists(cli) and os.path.exists(model):
+        try:
+            r = subprocess.run([cli, "-m", model, "-f", path, "-l", "en",
+                                "-nt", "-np"], capture_output=True,
+                               text=True, timeout=120)
+            out["transcript"] = " ".join(r.stdout.split())
+            out["stt"] = "whisper.cpp small.en"
+        except Exception as e:
+            out["stt_error"] = repr(e)
+    else:
+        out["stt"] = "none in VM: transcript unavailable, wav saved"
+    return out
 
 async def amain(a):
     scopes = a.scopes.split(",") if a.scopes else None
@@ -282,7 +315,10 @@ async def amain(a):
         elif a.cmd == "interactive":
             async def printer():
                 while True:
-                    print(json.dumps(await c.events.get()), flush=True)
+                    ev = await c.events.get()
+                    if ev.get("type") == "voice_utterance":
+                        ev = await asyncio.to_thread(transcribe_voice, ev)
+                    print(json.dumps(ev), flush=True)
             asyncio.create_task(printer())
             loop = asyncio.get_event_loop()
             while True:
@@ -297,6 +333,13 @@ async def amain(a):
                 elif parts[0] == "reply" and len(parts) == 3:
                     await c.planner_reply(parts[1],
                                           parts[2].replace("\\n", "\n"))
+                elif parts[0] == "voice" and len(parts) == 3:
+                    # voice <id> <text...>  |  voice <id> <text> || task <mode> <task>
+                    text, task, mode = parts[2], None, "dry-run"
+                    if " || task " in text:
+                        text, rest = text.split(" || task ", 1)
+                        mode, task = rest.split(" ", 1)
+                    await c.voice_reply(parts[1], text, task, mode)
                 elif parts[0] in ("status", "stop"):
                     await getattr(c, parts[0])()
                 elif parts[0] in ("leave", "quit"):

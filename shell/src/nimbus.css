@@ -99,3 +99,29 @@ body.sheet-open #confirm-pill{top:18px}
 #toast{top:121px;bottom:auto;z-index:1100}
 body.sheet-open #toast{bottom:18px;top:auto}
 #control button:focus-visible{outline:2px solid #fff}
+
+#call-transcript{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;margin:8px 0}
+.bubble{padding:8px 11px;border-radius:16px;max-width:85%;font-size:13px}
+.bubble.heard{align-self:flex-end;background:#dbeafe}
+.bubble.muse{align-self:flex-start;background:#f1f5f9}
+
+/* Nimbus motion: calm, minimal, reduced-motion safe */
+@keyframes orb-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes orb-rings{0%{box-shadow:0 0 0 0 rgba(74,170,251,.45)}100%{box-shadow:0 0 0 18px rgba(74,170,251,0)}}
+@keyframes orb-shimmer{0%{filter:hue-rotate(0)}100%{filter:hue-rotate(40deg)}}
+@keyframes card-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes bubble-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.orb{animation:orb-breathe 3.2s ease-in-out infinite}
+.orb.listening,#companion-drop.listening{animation:orb-rings 1.4s ease-out infinite,orb-breathe 1.6s ease-in-out infinite}
+.orb.thinking{animation:orb-shimmer 1.2s ease-in-out infinite alternate,orb-breathe 2s ease-in-out infinite}
+.orb.working{animation:orb-breathe .9s ease-in-out infinite}
+.orb.mini{width:16px;height:16px;display:inline-block;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d8f4ff,#7fd0ff 40%,#4aaafb 65%,#b18cff 85%,#ff9283);vertical-align:-3px;margin-right:8px}
+.float-card,.pane.active{animation:card-in .28s cubic-bezier(.2,.9,.3,1)}
+.bubble{animation:bubble-in .25s ease-out}
+button{transition:transform .12s ease,background .15s ease,opacity .15s ease}
+button:active{transform:scale(.96)}
+#capsule{transition:all .3s cubic-bezier(.2,.9,.3,1)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(20,24,32,.92);color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.25);animation:card-in .28s cubic-bezier(.2,.9,.3,1);z-index:99}
+.checklist li,.doctor-list li{animation:bubble-in .3s ease-out both}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+#mic-indicator{position:absolute;top:6px;right:10px;font-size:11px;color:#e11d48;background:rgba(255,255,255,.85);padding:2px 8px;border-radius:999px;animation:orb-breathe 2s ease-in-out infinite}

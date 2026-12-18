@@ -9,7 +9,6 @@
  "permissions": [
   "core:default",
   "global-shortcut:default",
-  "autostart:default",
-  "notification:default"
+  "autostart:default"
  ]
 }

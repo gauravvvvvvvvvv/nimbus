@@ -53,3 +53,9 @@ Run remote/test_signin.py with websockets 15.0.1 available to the test interpret
 
 ## Fixes 18 Dec (permissions, settings, mic)
 Opening/launching apps no longer asks permission; approved non-risky prompts are remembered in ~/.freefall/allowlist.json; send/delete/pay/credentials/quit/close always ask, by click or voice yes/no. Local Drive approval lasts 30 minutes (remote still per task). Settings gear is on the capsule; Remote and Voice/Live panes are visible; Claude sign-in added to Models. Mic: voice/NimbusVoice.cs (Windows System.Speech) is compiled by assemble.py into agent/NimbusVoice.exe, previously referenced but never built, which caused no mic input. Settings > Voice has device picker + level test.
+
+## Call Muse + voice (18 Dec 2026)
+Primary: Call Muse over paired relay (voice_utterance WAV E2E -> muse_console interactive transcribes/saves -> voice_reply spoken via NimbusVoice --speak + optional scoped task). Utterance-based, not realtime duplex. Console stdin: `voice <id> <text> || task <mode> <task>`.
+Fallback: whisper.cpp small.en q5_1 (190 MB) + whisper-bin-x64 v1.8.0, hash-checked first-use download to ~/.freefall/stt; PCM capture NimbusVoice --pcm, energy VAD, partials. Brain parakeet not used: bundled Python 3.11 vs local-stt 3.12+ gate, 670 MB.
+Disconnect/new code always rotates room/code, even mid-session; commands polled while offline.
+UI: essential panes Models/Voice/Safety/History/Doctor/About, orb animations + generated UI sounds (Voice settings volume/mute), in-app notification pill only (no Windows toast).

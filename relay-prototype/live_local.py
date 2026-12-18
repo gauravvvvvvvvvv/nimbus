@@ -11,6 +11,10 @@ import sys
 import threading
 import time
 from urllib.parse import urlencode
+try:
+    import stt_local
+except ImportError:
+    stt_local=None
 
 # Fixed HTTPS origins and fixed Windows application paths only.
 SITES = {"youtube":"https://www.youtube.com/", "google":"https://www.google.com/",
@@ -77,6 +81,11 @@ class Live:
                    "searched":[]}
         self.brain={}
         self.frames=0
+        self.mode="local"  # call = utterances to Muse via relay
+        self.call_state="idle"  # listening|thinking|speaking
+        self.voice_outbox=deque(maxlen=4)
+        self._partial_busy=False
+        self._speak_proc=None
 
     def spawn(self,name,args,env=None):
         proc=subprocess.Popen(args,stdout=subprocess.PIPE if name!="brain" else subprocess.DEVNULL,
@@ -102,10 +111,13 @@ class Live:
                     proc.terminate()
             self.children.clear()
 
-    def start(self,profile,target,env):
+    def start(self,profile,target,env,mode=None):
         with self.guard:
             self.stop()
             self.provider=profile.copy()
+            self.mode=mode or ("call" if profile.get("provider")=="muse" else "local")
+            self.call_state="listening"
+            if stt_local: stt_local.ensure_async(self._voice_log)
             self.target=target or ""
             self.token=secrets.token_hex(24)
             self.expires=time.monotonic()+1800
@@ -158,7 +170,9 @@ class Live:
         return {**self.diag,"helper_path":found or self.diag["helper_path"],
                 "helper_exists":bool(found),"searched":cands,
                 "listening":self.ready,"level":self.level,
-                "log_file":str(Path.home()/".freefall"/"logs"/"voice.log")}
+                "log_file":str(Path.home()/".freefall"/"logs"/"voice.log"),
+                "mode":self.mode,"call_state":self.call_state,
+                "stt":stt_local.status() if stt_local else {"ready":False}}
 
     def _voice_log(self,line):
         try:
@@ -179,6 +193,15 @@ class Live:
                 ". Rebuild with assemble.py.")
         self.diag.update(helper_path=str(exe),spawn_error="",state="spawning")
         device=os.environ.get("NIMBUS_MIC_DEVICE","")
+        if stt_local and os.environ.get("NIMBUS_STT","whisper")!="system":
+            try:
+                proc=self.spawn("mic",[str(exe),"--pcm"])
+                self._voice_log(f"spawned pcm {exe} pid={proc.pid} mode={self.mode}")
+                threading.Thread(target=self.listen_pcm,args=(proc,),daemon=True).start()
+                threading.Thread(target=self._stderr,args=(proc,),daemon=True).start()
+                return
+            except OSError as e:
+                self._voice_log("pcm spawn failed, dictation fallback: "+repr(e))
         try:
             proc=self.spawn("mic",[str(exe)]+([device] if device else []))
         except OSError as e:
@@ -220,6 +243,85 @@ class Live:
         with self.guard:
             if self.children.get("mic") is proc: self.stop("Microphone stopped")
 
+    def listen_pcm(self,proc):
+        vad=stt_local.Vad()
+        while True:
+            frame=proc.stdout.read(640)
+            if not frame: break
+            utt=vad.feed(frame)
+            with self.guard:
+                if self.children.get("mic") is not proc: return
+                self.ready=True; self.level=vad.level
+                self.diag["level_at"]=time.time()
+                self.diag["recognizer"]="call-muse" if self.mode=="call" else "whisper.cpp"
+                self.diag["state"]="ready"
+            if vad.in_speech and self.mode=="local" and not self._partial_busy \
+                    and len(vad.current())>16000*2:
+                self._partial_busy=True
+                threading.Thread(target=self._partial,args=(vad.current(),),daemon=True).start()
+            if utt:
+                threading.Thread(target=self._utterance,args=(utt,),daemon=True).start()
+        with self.guard:
+            if self.children.get("mic") is proc: self.stop("Microphone stopped")
+
+    def _partial(self,pcm):
+        try:
+            text,_=stt_local.transcribe(pcm)
+            with self.guard: self.partial=text
+        except Exception as e:
+            self._voice_log("partial stt: "+repr(e))
+        finally: self._partial_busy=False
+
+    def _utterance(self,pcm):
+        # Barge-in: user speaking stops Muse TTS immediately.
+        if self._speak_proc and self._speak_proc.poll() is None:
+            self._speak_proc.terminate(); self._voice_log("barge-in: TTS stopped")
+        secs=len(pcm)/32000
+        if self.mode=="call":
+            item={"type":"voice_utterance","id":secrets.token_hex(8),
+                  "format":"wav","rate":16000,"duration_ms":int(secs*1000),
+                  "audio_b64":base64.b64encode(stt_local.wav_bytes(pcm)).decode()}
+            with self.guard:
+                self.voice_outbox.append(item); self.call_state="thinking"
+                self.partial=""; self.events.append(["heard","(sent to Muse)"])
+            self._voice_log(f"utterance {secs:.1f}s -> Muse via relay")
+            return
+        try:
+            text,ms=stt_local.transcribe(pcm)
+            self._voice_log(f"whisper {secs:.1f}s in {ms}ms: {text!r}")
+            with self.guard:
+                self.partial=""
+                if text: self.events.append(["command",text])
+                else: self.events.append(["unclear","(heard nothing clear)"])
+        except Exception as e:
+            self._voice_log("whisper failed: "+repr(e))
+            with self.guard:
+                self.events.append(["unclear","Speech model not ready: "+
+                    str(stt_local.status().get("status",""))])
+
+    def voice_next(self):
+        with self.guard:
+            return self.voice_outbox.popleft() if self.voice_outbox else None
+
+    def voice_reply(self,text):
+        with self.guard:
+            self.call_state="speaking"
+            self.events.append(["muse",text])
+        self._voice_log("muse reply: "+text[:200])
+        exe=next((c for c in self.helper_candidates() if Path(c).exists()),None)
+        if exe and text:
+            def speak():
+                try:
+                    self._speak_proc=subprocess.Popen([exe,"--speak",text[:600]],
+                        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+                    self._speak_proc.wait(timeout=60)
+                except Exception as e: self._voice_log("tts: "+repr(e))
+                with self.guard: self.call_state="listening"
+            threading.Thread(target=speak,daemon=True).start()
+        else:
+            with self.guard: self.call_state="listening"
+        return {"ok":True}
+
     def capture(self,proc):
         while True:
             size=int.from_bytes(proc.stdout.read(4),"little")
@@ -242,6 +344,7 @@ class Live:
         report helper path/state/level/last error. Auto-stops in 15s."""
         with self.guard:
             self._voice_log("voice_test requested")
+            if stt_local: stt_local.ensure_async(self._voice_log)
             if self.token:
                 return {**self.diagnostics(),"note":"Live already running"}
             proc=self.children.get("mic")
@@ -279,7 +382,8 @@ class Live:
             preview=base64.b64encode(self.frame).decode() if self.frame and m.get("preview") else ""
             result={"listening":self.ready,"muted":"mic" not in self.children,"level":self.level,
                 "voice_diag":self.diagnostics(),
-                "frames":self.frames,"preview":preview,"partial":self.partial,"events":list(self.events)}
+                "frames":self.frames,"preview":preview,"partial":self.partial,"events":list(self.events),
+                "mode":self.mode,"call_state":self.call_state}
             self.events.clear()
             return result
 

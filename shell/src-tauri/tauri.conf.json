@@ -43,7 +43,7 @@
    "icons/icon.png"
   ]
  },
- "identifier": "run.freefall.windows",
- "productName": "Freefall",
+ "identifier": "app.nimbus.windows",
+ "productName": "Nimbus",
  "version": "0.1.0"
 }

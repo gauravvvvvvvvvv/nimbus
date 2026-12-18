@@ -857,6 +857,13 @@ class H(BaseHTTPRequestHandler):
             except Exception:
                 status.setdefault("log_tail", [])
             self.send_json(status)
+        elif self.route == "/muse/voice-next":
+            import time as _t
+            end=_t.time()+25
+            item=None
+            while _t.time()<end and not (item:=LIVE.voice_next()):
+                _t.sleep(.2)
+            self.send_json(item or {"type":"none"})
         elif self.route == "/muse/status":
             self.send_json({"ok": True, "allowed": sorted(ALLOWED),
                             "task_running": state.get("running",False),
@@ -909,7 +916,7 @@ class H(BaseHTTPRequestHandler):
             if not OWNER or m.get("owner") != OWNER:
                 return self.send_json({"error":"owner_only"},403)
             action = m.get("action")
-            if action in ("start","voice_test","voice_diag","listen","mute","end"):
+            if action in ("start","voice_test","voice_diag","listen","mute","end","call_start"):
                 LIVE.note("model action: "+str(action))
             if action == "voice_diag":
                 return self.send_json(LIVE.diagnostics())
@@ -924,12 +931,13 @@ class H(BaseHTTPRequestHandler):
             if action == "end":
                 stop_all()
                 return self.send_json({"ok":True})
-            if action == "start":
+            if action in ("start","call_start"):
                 try:
                     selected = profile()
                     if selected["provider"] == "demo":
                         return self.send_json({"error":"Choose a connected assistant first."},400)
-                    return self.send_json(LIVE.start(selected,m.get("private"),planner_env(selected)))
+                    mode="call" if action=="call_start" else m.get("mode")
+                    return self.send_json(LIVE.start(selected,m.get("private"),planner_env(selected),mode=mode))
                 except Exception as e:
                     return self.send_json({"error":"Could not start voice: "
                         +str(e),"voice_diag":LIVE.diagnostics()},400)
@@ -966,6 +974,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"error":"Could not connect. Check your account and network."},400)
         if self.route.startswith("/muse/login/"):
             return self.login_route(self.body())
+        if self.route == "/muse/voice-reply":
+            m = self.body()
+            return self.send_json(LIVE.voice_reply(str(m.get("text",""))[:1000]))
         if self.route == "/muse/task":
             return self.task(self.body())
         if self.route == "/muse/relay-command":
