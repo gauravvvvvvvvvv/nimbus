@@ -9,19 +9,23 @@
 </head>
 <body>
 <main id="control" aria-label="Nimbus voice control">
-  <div id="capsule">
-    <span id="handle" title="Drag to move"></span>
-    <input id="command" type="text" aria-label="Control computer" placeholder="Control computer" autocomplete="off" spellcheck="false">
-    <button id="microphone" title="Start live voice and screen control" aria-label="Start live voice and screen control">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/><path id="muteline" d="M3 3l18 18"/></svg>
-    </button>
-    <button id="capsule-settings" title="Settings: models, voice, safety, remote" aria-label="Settings">&#9881;</button>
-    <button id="end-control" title="Stop and end session (Esc twice)" aria-label="Stop and end session"><span></span></button>
-  </div>
-  <button id="cloud-button" aria-label="Nimbus menu" title="Nimbus menu · Models, screen, and history">
-    <svg width="45" height="44" viewBox="0 0 48 48"><defs><radialGradient id="orb" cx="35%" cy="30%"><stop stop-color="#d8f4ff"/><stop offset=".4" stop-color="#7fd0ff"/><stop offset=".65" stop-color="#4aaafb"/><stop offset=".85" stop-color="#b18cff"/><stop offset="1" stop-color="#ff9283"/></radialGradient></defs><circle cx="24" cy="24" r="17" fill="url(#orb)"/><ellipse cx="17" cy="15" rx="6" ry="4" fill="#ffffffbb" transform="rotate(-18 17 15)"/></svg>
+  <button id="cloud-button" aria-label="Nimbus menu" title="Nimbus menu">
+    <svg width="64" height="64" viewBox="0 0 48 48"><defs><radialGradient id="orb" cx="35%" cy="30%"><stop stop-color="#d8f4ff"/><stop offset=".4" stop-color="#7fd0ff"/><stop offset=".65" stop-color="#4aaafb"/><stop offset=".85" stop-color="#b18cff"/><stop offset="1" stop-color="#ff9283"/></radialGradient></defs><circle cx="24" cy="24" r="17" fill="url(#orb)"/><ellipse cx="17" cy="15" rx="6" ry="4" fill="#ffffffbb" transform="rotate(-18 17 15)"/></svg>
     <span id="meter"><i></i><i></i><i></i><i></i><i></i></span>
   </button>
+  <div id="handle" title="Drag to move">
+    <div id="orb-status">Idle</div>
+    <div id="orb-detail">Ask or talk</div>
+    <div id="mic-indicator" hidden></div>
+  </div>
+  <div id="capsule">
+    <input id="command" type="text" aria-label="Ask or talk" placeholder="Ask or talk" autocomplete="off" spellcheck="false">
+  </div>
+  <div id="orb-actions">
+    <button id="microphone" title="Start live voice and screen control">Talk</button>
+    <button id="capsule-settings" title="Models, voice, safety">Settings</button>
+    <button id="end-control" title="Stop and end session (Esc twice)">Stop</button>
+  </div>
   <button id="screen-state" hidden title="Show local screen preview">Screen live</button>
   <div id="turn-message" hidden role="status"></div>
   <section class="float-card" id="live-consent" hidden>
@@ -51,21 +55,16 @@
       <span class="spacer"></span>
       <span class="status"><span id="status-dot" class="dot amber"></span><span id="agent-status">Waiting for you</span></span>
       <button id="open-muse" class="secondary-btn">Models</button>
-      <button id="open-settings" class="icon-btn" aria-label="Settings" title="Settings">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
-      </button>
+      <button id="open-settings" class="icon-btn" aria-label="Settings" title="Settings">Settings</button>
     </header>
 
     <div id="offline-banner" class="brain-note hidden" role="status">
-      <span aria-hidden="true">&#9888;</span>
       <span>Nimbus's brain isn't reachable yet. It starts itself; give it a moment, or check Doctor in Settings.</span>
     </div>
     <p id="sending-line" class="sending hidden"><span class="dot green"></span><span id="sending-text"></span></p>
 
     <div class="ask-field">
-      <button id="ptt" class="mic-btn" aria-label="Talk" title="Talk: hold Ctrl+Space">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 1 0-7 0v5A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-11.1 3.1l-1.7 1A8 8 0 0 0 11 19.9V22h2v-2.1a8 8 0 0 0 6.8-4.3l-1.7-1A6 6 0 0 1 18 11.5z"/></svg>
-      </button>
+      <button id="ptt" class="mic-btn" aria-label="Talk" title="Talk: hold Ctrl+Space">Talk</button>
       <input id="ask" type="text" placeholder="Ask Nimbus to do anything..." autocomplete="off" aria-label="Ask Nimbus to do anything...">
       <span class="keycap" id="ptt-hint">^Space</span>
     </div>
@@ -151,7 +150,7 @@
     <ul id="history-full" class="recent-list full"></ul>
   </section>
 
-  <!-- ============ Settings (mac panes: General Voice Models Safety Shortcuts Privacy About + Remote/Doctor) ============ -->
+  <!-- ============ Settings: Models Voice Safety Doctor About only ============ -->
   <section id="view-settings" class="view sheet">
     <header class="sheet-head">
       <button class="link-btn" data-goto="popover">&lsaquo; Back to control</button>
@@ -159,83 +158,17 @@
       <span id="settings-saved" class="muted small"></span>
     </header>
     <nav class="settings-nav" id="settings-nav" role="tablist" aria-label="Settings panes">
-      <button data-pane="models" class="active"><span class="pane-icon blue">&#9636;</span>Models</button>
-      <button data-pane="voice"><span class="pane-icon orange">&#127908;</span>Voice</button>
-      <button data-pane="safety"><span class="pane-icon amber">&#128737;</span>Safety</button>
-      <button data-pane="doctor"><span class="pane-icon green">&#10010;</span>Doctor</button>
-      <button data-pane="about"><span class="pane-icon grey">i</span>About</button>
+      <button data-pane="models" class="active">Models</button>
+      <button data-pane="voice">Voice</button>
+      <button data-pane="safety">Safety</button>
+      <button data-pane="doctor">Doctor</button>
+      <button data-pane="about">About</button>
     </nav>
 
-    <div class="pane" data-pane-body="general" hidden>
-      <h3 class="form-head">Behaviour</h3>
-      <div class="form-card">
-        <label class="check-row"><span>Appearance<span class="row-sub">Light like the Mac app, or match this PC</span></span>
-          <select id="set-appearance" class="mini-select">
-            <option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option>
-          </select></label>
-        <label class="check-row"><span>Show the buddy<span class="row-sub">The orb that flies to targets and draws</span></span>
-          <span class="switch small"><input type="checkbox" id="set-buddy" checked><span class="track"></span></span></label>
-        <label class="check-row"><span>Open Nimbus at login</span>
-          <span class="switch small"><input type="checkbox" id="set-autostart"><span class="track"></span></span></label>
-        <label class="check-row"><span>Automatic updates</span>
-          <span class="switch small"><input type="checkbox" id="set-autoupdate"><span class="track"></span></span></label>
-      </div>
-      <h3 class="form-head">Companion</h3>
-      <div class="form-card">
-        <div id="overlay-stage">
-          <div id="overlay-fake-window"><div class="fake-title">Directory</div>
-            <div class="fake-search">&#128269; Jev</div>
-            <button class="fake-btn" type="button">Search</button>
-            <div class="fake-line"></div><div class="fake-line short"></div>
-          </div>
-          <svg id="overlay-ink" aria-hidden="true"></svg>
-          <div id="companion" class="companion idle">
-            <span class="orb big idle" id="companion-drop"></span>
-            <span class="status-pill"><span class="dot orange" id="companion-dot"></span><span id="companion-label">Idle</span><span class="pill-stop"></span></span>
-          </div>
-        </div>
-        <div id="companion-states" class="row wrap"></div>
-        <div class="row wrap ink-row"><span class="muted small">Guide ink:</span>
-          <button data-ink="point" class="link-btn">Point</button>
-          <button data-ink="circle" class="link-btn">Circle</button>
-          <button data-ink="arrow" class="link-btn">Arrow</button>
-          <button data-ink="highlight" class="link-btn">Highlight</button>
-          <button data-ink="clear" class="link-btn">Clear</button>
-        </div>
-        <p class="fineprint">Preview. On screen this is a transparent, click-through overlay; Guide never clicks or types. Esc clears drawings.</p>
-      </div>
-      <h3 class="form-head">Setup</h3>
-      <div class="form-card">
-        <div class="row"><button id="rerun-onboarding" class="secondary-btn">Choose assistant</button></div>
-      </div>
-    </div>
+    
 
     <div class="pane" data-pane-body="voice">
-      <div>
-      <div hidden><h3 class="form-head">Live</h3>
-      <div class="form-card">
-        <p class="fineprint">Live is the always-on voice + screen session: talk, it acts mid-sentence, talk over it to barge in. It needs a realtime model; Muse plans delegated jobs behind it.</p>
-        <label class="field-label" for="live-provider">Live provider</label>
-        <select id="live-provider" class="text-field">
-          <option value="gemini-live">Gemini Live (API key)</option>
-          <option value="openai-realtime">OpenAI Realtime (API key)</option>
-          <option value="qwen">Qwen Omni realtime (API key)</option>
-          <option value="muse">Muse delegate (no realtime key)</option>
-        </select>
-        <label class="field-label" for="live-model">Live model</label>
-        <input id="live-model" class="text-field" autocomplete="off">
-        <label class="field-label" for="live-api-key">API key</label>
-        <input id="live-api-key" type="password" class="text-field" autocomplete="off" placeholder="Credential Manager in the shell, never saved here">
-        <div class="row wrap">
-          <button id="live-fetch-models" class="secondary-btn">Fetch models</button>
-          <select id="live-model-list" class="mini-select grow" aria-label="Fetched live models"></select>
-        </div>
-        <p id="live-fetch-status" class="fineprint"></p>
-        <p id="live-cost-note" class="fineprint"></p>
-        <label class="check-row"><span>Agent voice in Live</span>
-          <span class="switch small"><input type="checkbox" id="set-live-speak"><span class="track"></span></span></label>
-      </div>
-      </div></div><h3 class="form-head">Call Muse &amp; microphone</h3>
+      <h3 class="form-head">Call Muse &amp; microphone</h3>
       <div class="form-card">
         <label class="field-label" for="mic-device">Input device</label>
         <select id="mic-device" class="text-field"><option value="">Windows default</option></select>
@@ -244,24 +177,14 @@
         <p id="stt-status" class="fineprint">Speech model: checking…</p>
         <p id="mic-status" class="fineprint">If no level moves: Windows Settings &gt; Privacy &gt; Microphone, allow desktop apps, then pick the right input device.</p>
       </div>
-      <h3 class="form-head">Push to talk</h3>
+      <h3 class="form-head">Voice</h3>
       <div class="form-card">
-        <label class="field-label" for="set-stt">Speech to text</label>
-        <select id="set-stt" class="text-field">
-          <option value="local">On this computer (Whisper, offline fallback)</option>
-          <option value="cloud">Cloud speech model</option>
-          <option value="browser">Browser speech (prototype)</option>
-        </select>
-        <label class="field-label" for="set-stt-lang">Spoken language</label>
-        <input id="set-stt-lang" class="text-field" placeholder="auto, en, fr, hi..." autocomplete="off">
         <label class="check-row"><span>Live voice auto-start<span class="row-sub">Starts listening when Nimbus opens, after first consent</span></span>
           <span class="switch small"><input type="checkbox" id="set-live-auto" checked><span class="track"></span></span></label>
         <label class="check-row"><span>UI sounds</span>
           <span class="switch small"><input type="checkbox" id="set-sounds" checked><span class="track"></span></span></label>
         <label class="field-label" for="set-sound-volume">Sound volume</label>
         <input id="set-sound-volume" type="range" min="0" max="100" value="50" class="text-field">
-        <label class="check-row"><span>Speak replies</span>
-          <span class="switch small"><input type="checkbox" id="set-spoken"><span class="track"></span></span></label>
       </div>
     </div>
 
@@ -337,54 +260,14 @@
         <label class="check-row"><span>Quitting an app or closing a window/tab<span class="row-sub">Always asks. Countdown 30 s; no answer means no.</span></span>
           <span class="switch small"><input type="checkbox" id="confirm-quit" checked disabled><span class="track"></span></span></label>
         <p class="fineprint">Start Live grants local control for 30 minutes. Sensitive actions and remote control still require approval.</p>
-        <label class="check-row"><span>Pointer tolerance</span>
-          <select id="set-pointer" class="mini-select"><option value="normal">Normal</option><option value="assistive">Assistive</option></select></label>
-        <div class="row"><button id="preview-confirm" class="secondary-btn">Preview confirmation pill</button></div>
       </div>
     </div>
 
-    <div class="pane" data-pane-body="shortcuts" hidden>
-      <h3 class="form-head">Keys</h3>
-      <div class="form-card">
-        <label class="field-label" for="set-ptt">Talk (hold)</label>
-        <div class="row"><input id="set-ptt" class="text-field grow" readonly>
-        <button id="record-ptt" class="secondary-btn">Record</button></div>
-        <label class="field-label" for="set-stop-shortcut">Stop</label>
-        <input id="set-stop-shortcut" class="text-field" readonly value="Esc twice">
-        <p class="fineprint">Esc twice always stops everything and cannot be changed.</p>
-      </div>
-    </div>
+    
 
-    <div class="pane" data-pane-body="privacy" hidden>    <div id="private-row" class="hidden">
-      <input id="private-app" class="text-field" placeholder="App name, e.g. notepad" autocomplete="off" aria-label="App to share">
-      <p class="fineprint">Only that app's windows are captured and acted on.</p>
-    </div>
+    
 
-      <h3 class="form-head">What leaves this PC</h3>
-      <div class="form-card">
-        <label class="check-row"><span>Share</span>
-          <span class="scope-inline">
-            <label class="radio-pill"><input type="radio" name="set-scope" value="whole"> Whole screen</label>
-            <label class="radio-pill"><input type="radio" name="set-scope" value="private"> One app</label>
-          </span></label>
-        <p id="egress-note" class="fineprint"></p>
-        <label class="field-label" for="set-exclude">Never capture these apps (one per line)</label>
-        <textarea id="set-exclude" class="text-field" rows="2"></textarea>
-        <label class="check-row"><span>Per-app notes</span>
-          <span class="switch small"><input type="checkbox" id="set-app-notes"><span class="track"></span></span></label>
-        <p class="fineprint">Password field values are never read or sent. No telemetry.</p>
-      </div>
-    </div>
-
-    <div class="pane" data-pane-body="remote" hidden>
-      <h3 class="form-head">Remote</h3>
-      <div class="form-card">
-        <p class="fineprint">Muse connects from chat with the login code in
-        Settings &gt; Models &gt; Muse. Pairing asks here first; scopes and
-        expiry show there once connected. Nothing to configure here.</p>
-        <div class="row"><button id="remote-open-models" class="primary-btn">Open Muse sign-in</button></div>
-      </div>
-    </div>
+    
 
     <div class="pane" data-pane-body="doctor">
       <h3 class="form-head">Doctor</h3>
@@ -399,7 +282,8 @@
       <div class="about-hero">
         <img class="logo-img logo-light" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
         <img class="logo-img logo-dark" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
-        <p class="muted">Talk to Muse, it acts on your PC. Voice control for Windows, with offline speech fallback.</p>
+        <p class="muted">Nimbus is its own app and design. Talk to your AI, it acts on your PC. Works with Muse, ChatGPT, Claude, API keys and local models.</p>
+        <p class="fineprint">Inspired by Freefall. Portions derived from Freefall keep their MIT notice in LICENSE.</p>
         <p class="fineprint">Esc twice stops everything. Guide never acts. Dry-run is the default.</p>
       </div>
     </div>
