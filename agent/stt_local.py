@@ -89,6 +89,13 @@ def transcribe(pcm, rate=RATE, prompt="Open YouTube. Search Google. Open setting
     d = stt_dir()
     if not status()["ready"]:
         raise RuntimeError("local speech model not downloaded yet")
+    # Quiet mics: normalize gain before whisper.
+    import struct as _st
+    vals=_st.unpack("<%dh"%(len(pcm)//2),pcm[:len(pcm)//2*2])
+    peak=max((abs(v) for v in vals),default=0)
+    if 0<peak<12000:
+        gain=min(6.0,12000/peak)
+        pcm=_st.pack("<%dh"%len(vals),*[max(-32767,min(32767,int(v*gain))) for v in vals])
     wav = d / f"utt-{os.getpid()}-{threading.get_ident()}.wav"
     wav.write_bytes(wav_bytes(pcm, rate))
     try:
@@ -117,7 +124,7 @@ class Vad:
         vals = struct.unpack("<%dh" % n, frame[:n * 2])
         rms = (sum(v * v for v in vals) / n) ** 0.5
         self.level = min(100, int(rms / 60))
-        speaking = rms > max(500.0, self.floor * 3)
+        speaking = rms > max(170.0, self.floor * 2.2)
         if not speaking and not self.speech:
             self.floor = self.floor * 0.95 + rms * 0.05
         if speaking:

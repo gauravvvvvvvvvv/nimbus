@@ -298,3 +298,4 @@ body.speaking #cloud-button{filter:drop-shadow(0 0 14px rgba(77,184,255,.75))}
 @keyframes speak-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
 body.speaking #orb-status{animation:speak-text .8s ease-in-out infinite}
 @keyframes speak-text{0%,100%{opacity:.65}50%{opacity:1}}
+#toast{display:none!important}

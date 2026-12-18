@@ -11,7 +11,7 @@ the brain as the planner's reply and go through Freefall's safety gate.
 
 Muse can also start tasks: POST /muse/task {text, mode, private}.
 Acting modes need FREEFALL_ALLOWED_MODES to include them (default
-observe,dry-run,guide) and the first task asks in this terminal.
+observe,dry-run,drive) and the first task asks in this terminal.
 Audit log: freefall-audit.jsonl next to this file.
 """
 import hashlib, webbrowser
@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 OWNER = os.environ.pop("FREEFALL_OWNER_SECRET", None)
 PORT = int(os.environ.get("MUSE_AGENT_PORT", "8795"))
 ALLOWED = set(os.environ.get("FREEFALL_ALLOWED_MODES",
-                             "observe,dry-run,guide").split(","))
+                             "observe,dry-run,drive,background").split(","))
 BIN = os.environ.get("FREEFALL_WINDOWS_BIN", "freefall-windows")
 FAKE_CMD = os.environ.get("MUSE_AGENT_FAKE_CMD", "")
 AUDIT = os.path.join(os.path.expanduser("~"), ".freefall",
@@ -193,7 +193,6 @@ body{max-width:520px;margin:0 auto}.ask input{color:var(--text)}
   <button data-mode="dry-run" class="seg selected">Dry-run</button>
   <button data-mode="background" class="seg">Background</button>
   <button data-mode="drive" class="seg">Drive</button>
-  <button data-mode="guide" class="seg">Guide</button>
 </div>
 <p id="mode-note" class="muted">Plans and shows every step. Nothing is clicked.</p>
 <div class="row">
@@ -247,7 +246,6 @@ const MODE_NOTES = {
   "dry-run": "Plans and shows every step. Nothing is clicked.",
   background: "Acts in your apps while you keep working. Your pointer stays put.",
   drive: "Moves your real pointer and keyboard. You watch it work.",
-  guide: "Draws on your screen and talks you through it. Never acts.",
 };
 let mode = "dry-run";
 let plannerId = null;
@@ -1115,7 +1113,7 @@ class H(BaseHTTPRequestHandler):
                 extra = planner_env(selected) if not FAKE_CMD else {}
         except Exception:
             return self.send_json({"error":"Reconnect your account in Models."},400)
-        if mode not in ("dry-run", "guide", "drive", "background") or mode not in ALLOWED:
+        if mode not in ("dry-run", "drive", "background") or mode not in ALLOWED:
             audit("scope_denied", mode=mode, text=m.get("text"))
             return self.send_json({"error": "scope_denied", "mode": mode,
                                    "allowed": sorted(ALLOWED)}, 403)

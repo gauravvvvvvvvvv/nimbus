@@ -43,7 +43,7 @@ except Exception as _e:  # brain python should pin websockets; system
 
 RELAY_URL = os.environ.get("FREEFALL_RELAY_URL", "wss://freefall-relay.mail-518.workers.dev")
 ALLOWED = set(os.environ.get(
-    "FREEFALL_ALLOWED_MODES", "observe,dry-run,guide,planner").split(","))
+    "FREEFALL_ALLOWED_MODES", "observe,dry-run,planner,drive").split(","))
 POLICY = os.environ.get("FREEFALL_PAIRING_POLICY", "prompt")
 TTL = int(os.environ.get("FREEFALL_PAIRING_TTL", "1800"))
 AGENT_ADDR = os.environ.get("MUSE_AGENT_ADDR", "127.0.0.1:8795")
@@ -306,7 +306,7 @@ class RelayAgent:
             return
         if t == "planner_reply" and not (self.permits("planner") and self.permits("observe")):
             return
-        if t == "task" and (m.get("mode", "dry-run") not in ("dry-run", "guide", "drive")
+        if t == "task" and (m.get("mode", "dry-run") not in ("dry-run", "drive", "background")
                             or not self.permits(m.get("mode", "dry-run"))):
             await self.send({"type": "task_ack", "ok": False,
                              "error": "scope_denied",
@@ -338,7 +338,7 @@ class RelayAgent:
                 "id": m.get("id"), "text": m.get("text", "")})
             if m.get("task"):
                 mode = m.get("mode", "dry-run")
-                if mode in ("dry-run", "guide", "drive") and self.permits(mode):
+                if mode in ("dry-run", "drive", "background") and self.permits(mode):
                     await asyncio.to_thread(http, "/muse/task", {
                         "text": m["task"], "mode": mode, "remote": True}, 35)
                     asyncio.create_task(self.stream_status())

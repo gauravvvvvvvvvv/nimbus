@@ -278,6 +278,18 @@ class Live:
             self._speak_proc.terminate(); self._voice_log("barge-in: TTS stopped")
         secs=len(pcm)/32000
         if self.mode=="call":
+            # Local commands never wait for the relay.
+            try:
+                text,_ms=stt_local.transcribe(pcm)
+                low=(text or "").lower()
+                if text and (("setting" in low and len(low.split())<=5)
+                        or low.strip(" .!?") in ("stop","open history","history")):
+                    with self.guard:
+                        self.partial=""; self.events.append(["command",text])
+                    self._voice_log(f"local command: {text!r}")
+                    return
+            except Exception as e:
+                self._voice_log("local command check: "+repr(e))
             item={"type":"voice_utterance","id":secrets.token_hex(8),
                   "format":"wav","rate":16000,"duration_ms":int(secs*1000),
                   "audio_b64":base64.b64encode(stt_local.wav_bytes(pcm)).decode()}

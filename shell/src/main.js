@@ -111,9 +111,7 @@ function saveHistory() {
 }
 function toast(msg) {  // in-app notification pill only, no Windows toast
   uiSound(/pair|connect/i.test(msg)?"pairing":/fail|error|could not/i.test(msg)?"error":"done");
-  const t = $("toast"); t.innerHTML='<span class="orb mini"></span><span></span>';
-  t.lastChild.textContent = msg; t.classList.remove("hidden");
-  clearTimeout(toast._t); toast._t=setTimeout(() => t.classList.add("hidden"), 3200);
+  message(msg,3200);  // status text only, no pill, no circle
 }
 let _audio=null;
 function uiSound(kind){
@@ -331,7 +329,7 @@ function renderHistory() {
   fill($("history-list"), false);
   fill($("history-full"), true);
 }
-let session="", sessionTarget="", starting=false, activeTurn=0, nextTurn=0, showUntil=0, pollLoop=false;
+let session="", sessionTarget="", starting=false, activeTurn=0, nextTurn=0, stopGen=0, showUntil=0, pollLoop=false;
 let previousHeight=0, previousSheet=false, messageTimer, previewTick=0;
 const visible = id => !$(id).hidden;
 function sizeBar() {
@@ -383,8 +381,9 @@ function resetVoice(){
   closeExtras(); idleHint();
 }
 async function endControl(){
+  callMode=false;
   const hadSession=session||starting;
-  nextTurn++; activeTurn=0;
+  stopGen++; activeTurn=0;
   clearInterval(logPoll);
   if(!$("confirm-pill").classList.contains("hidden"))$("confirm-cancel").click();
   resetVoice();
@@ -455,7 +454,7 @@ async function pollVoice(){
       if(s.listening&&!activeTurn)$("orb-status").textContent=s.partial?("“"+s.partial+"”"):"Listening";
       if(!activeTurn)$("command").placeholder=s.muted?"Mic muted":s.partial||(s.listening?"Listening…":"Starting…");
       if(first&&s.listening&&s.frames){first=false;message("Listening · say “open YouTube”",2200);}
-      if(s.call_state)setCompanion(s.call_state==="speaking"?"working":s.call_state==="thinking"?"thinking":"listening");
+      if(!activeTurn)setCompanion(s.listening?"listening":"idle");
       for(const [kind,words] of s.events){
         if(kind==="muse"||kind==="heard"){ uiSound(kind==="muse"?"done":"heard");
           const b=document.createElement("div");b.className="bubble "+kind;b.textContent=words;
@@ -470,13 +469,13 @@ async function pollVoice(){
         if(document.body.classList.contains("sheet-open")) continue;
         sendTask(words);
       }
-      await new Promise(r=>setTimeout(r,150));
+      await new Promise(r=>setTimeout(r,80));
     }
   }catch(e){await endControl();message(e.message||"Voice disconnected");}
   finally{pollLoop=false;}
 }
 function bindControl(){
-  $("handle").onmousedown=()=>shell("drag_pill");
+  /* fixed centre, no dragging */
   $("microphone").onclick=requestLive;
   $("consent-no").onclick=closeExtras;
   $("consent-yes").onclick=()=>{localStorage.setItem("nimbus.liveConsent","1");beginVoice();};
@@ -507,12 +506,10 @@ function bindControl(){
   sizeBar();
 }
 function recordResult(text,mode,note,ok){
-  activeTurn=0; setCompanion(ok?"done":"error");
-  if(taskQueue.length)setTimeout(()=>sendTask(taskQueue.shift()),600);
+  activeTurn=Math.max(0,activeTurn-1); setCompanion(ok?"done":"error");
   nowFinish(ok,note);idleHint();message(note,ok?3500:6500);
   addHistory({text,mode,status:note,failed:!ok});
 }
-const taskQueue=[];
 async function sendTask(text){
   text=(text||"").trim();
   if(!text)return;
@@ -521,8 +518,7 @@ async function sendTask(text){
   if(/^(open |show )?(models|model settings)$/.test(local)){openModels();return;}
   if(/^(open |show )?(history|recent tasks)$/.test(local)){showView("history");return;}
   if(/^(call muse|call you)$/.test(local)){callMode=true;requestLive();return;}
-  if(activeTurn){taskQueue.push(text);message("Queued: "+text,2500);return;}
-  const turn=++nextTurn;activeTurn=turn;
+  const turn=stopGen;activeTurn++;
   const mode=session?"Live":"Request";
   const target=session?sessionTarget:settings.scope==="private"?settings.privateApp:"";
   if(settings.scope==="private"&&!target){recordResult(text,mode,"Whole screen only in this build.",false);return;}
@@ -530,20 +526,22 @@ async function sendTask(text){
   message(text,0);
   try{
     const r=await nativeModel({action:"local",text,session,private:target});
-    if(turn!==nextTurn)return;
+    if(turn!==stopGen)return;
     if(r.instant){recordResult(text,mode,r.note,true);return;}
     if(!r.ok)throw Error(r.error||"Request declined");
     message("Working on “"+text+"”",0);
-    let seen=0;
-    while(turn===nextTurn){
-      await new Promise(resolve=>setTimeout(resolve,260));
-      if(turn!==nextTurn)return;
-      const s=await api("/muse/status",null,3500);
-      if(turn!==nextTurn)return;
-      if(s.run_id!==r.run_id)throw Error("Task changed. Check the current window.");
+    let seen=0; const deadline=Date.now()+180000;
+    while(turn===stopGen){
+      await new Promise(resolve=>setTimeout(resolve,120));
+      if(turn!==stopGen)return;
+      const s=await api("/muse/status?run_id="+encodeURIComponent(r.run_id||""),null,3500);
+      if(turn!==stopGen)return;
+      if(r.run_id&&s.run_id!==r.run_id)throw Error("Task changed. Check the current window.");
       const lines=s.log||[];
-      for(;seen<lines.length;seen++)logLine(lines[seen]);
-      if(s.task_running)continue;
+      for(;seen<lines.length;seen++){logLine(lines[seen]);
+        const step=lines[seen].replace(/^(say|act|click|type|key|scroll|open|wait)[: ]/i,"").trim();
+        if(step&&!/^(ok=|exit|result)/i.test(step))$("orb-status").textContent=step.slice(0,64);}
+      if(s.task_running){if(Date.now()>deadline)throw Error('Task timed out.');continue;}
       const problem=lines.find(x=>/ok=false|brain error|stopped:|^error:|confirm false/i.test(x));
       const said=lines.filter(x=>x.startsWith("say: ")).at(-1)?.slice(5);
       if(problem||s.exit_code!==0) throw Error(problem||lines.at(-1)||"The task stopped.");
@@ -553,7 +551,7 @@ async function sendTask(text){
       return;
     }
   }catch(e){
-    if(turn!==nextTurn)return;
+    if(turn!==stopGen)return;
     const reason=e.message||String(e);
     recordResult(text,mode,reason==="drive_denied"?"Control declined. Nothing changed.":reason,false);
   }
@@ -766,13 +764,10 @@ async function runDoctor() {
       settings.provider === "chatgpt" || !!settings.model,
     "Planner: " + p.label + (settings.model ? " · " + settings.model : ""),
     settings.model ? "" : "fetch and pick a model, or use Muse planner"]);
-  const mic = await navigator.permissions?.query({ name: "microphone" })
-    .then((r) => r.state).catch(() => "unknown");
-  rows.push([mic === "granted", "Microphone permission: " + mic,
-    mic === "granted" ? "" : "needed for Live; shell uses WASAPI"]);
-  rows.push([!!(window.SpeechRecognition || window.webkitSpeechRecognition),
-    "Browser speech recognition (prototype PTT)",
-    "shell uses local Whisper/Parakeet or cloud STT"]);
+  let voice = null;
+  try { voice = await nativeModel({action:"voice_diag"}); } catch {}
+  rows.push([!!voice?.helper_exists, "Microphone",
+    voice?.helper_exists ? (voice.stt?.ready?"speech model ready":"speech model downloading") : "helper not found, reinstall"]);
   let relay = null;
   if (online) {
     try { relay = await api("/muse/relay-status", null, 3500); }
@@ -781,10 +776,7 @@ async function runDoctor() {
   rows.push([!!relay?.connected,
     "Relay agent " + (relay?.connected ? "connected, code ready"
       : "offline"),
-    relay?.error || (relay?.log_tail || []).join(" | ")
-      || "check the Doctor pane"]);
-  rows.push([true, "Settings storage: localStorage prototype",
-    "shell: config file + Credential Manager for keys"]);
+    relay?.connected ? "" : (relay?.error || "not connected")]);
   const list = $("doctor-list"); list.innerHTML = "";
   let problems = 0;
   for (const [ok, label, hint] of rows) {
@@ -799,7 +791,7 @@ async function runDoctor() {
   }
   $("doctor-summary").textContent = problems
     ? problems + " problem(s) to fix before a real task."
-    : "Ready. Dry-run first, then act.";
+    : "Ready.";
   renderEgress();
 }
 
@@ -1195,12 +1187,8 @@ function bindMicTest(){
     if(tauriInvoke){ // test the real NimbusVoice helper, not WebView mic
       try{
         let d=await nativeModel({action:"voice_test"});
-        const show=()=>{st.textContent=
-          "helper: "+(d.helper_path||"NOT FOUND")+
-          " | state: "+d.state+" | recognizer: "+(d.recognizer||"?")+
-          (d.spawn_error?" | spawn: "+d.spawn_error:"")+
-          (d.last_error?" | error: "+d.last_error:"")+
-          " | log: "+d.log_file;
+        const show=()=>{st.textContent=d.helper_exists?
+          ("Listening, speak now. Level "+(d.level||0)):"Microphone helper not found.";
           if(d.stt)$("stt-status").textContent="Speech model: "+d.stt.engine+
             (d.stt.ready?" ready (offline)":" "+(d.stt.status||"")+" "+
             Math.round((d.stt.progress||0)*100)+"% of "+d.stt.model_mb+" MB"+

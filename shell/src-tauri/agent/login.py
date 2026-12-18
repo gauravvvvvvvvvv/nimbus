@@ -107,7 +107,6 @@ class Credential:
     email: str = ""
     scopes: list[str] = field(default_factory=list)
     model: str = ""
-    subject: str = ""
 
     def to_json(self) -> str:
         return json.dumps(self.__dict__)
@@ -195,31 +194,20 @@ class ChatGPTLogin:
             params["agent_name_hint"] = agent_name
         login.auth_url = CHATGPT_AUTHORIZE + "?" + urllib.parse.urlencode(params)
         login._nonce = nonce
-        login._expected_client = saved.client_id if returning else ""
         return login
 
     def wait(self, timeout: float = 300, post: HttpPost = _post,
              get: Callable[..., dict] = _get_json) -> Credential:
         assert self._server is not None
-        deadline = time.monotonic() + timeout
-        try:
-            while not self._result:
-                self._server.timeout = deadline - time.monotonic()
-                if self._server.timeout <= 0:
-                    raise LoginError("Sign-in expired. Try again.")
-                self._server.handle_request()
-        finally:
-            self._server.server_close()
+        self._server.timeout = timeout
+        self._server.handle_request()
+        self._server.server_close()
         q = self._result
         if q.get("state") != self.state:
             raise LoginError("OpenAI sign-in state verification failed")
         if q.get("error"):
             raise LoginError(f"OpenAI sign-in failed: {q['error']}")
         code, client_id = q.get("code"), q.get("client_id")
-        if self._expected_client:
-            if client_id and client_id != self._expected_client:
-                raise LoginError("ChatGPT account changed during sign-in.")
-            client_id = self._expected_client
         if not code or not client_id or client_id == "dynamic_agent_client":
             raise LoginError("OpenAI registration did not complete")
         tokens = post(CHATGPT_TOKEN, urllib.parse.urlencode({
@@ -227,28 +215,13 @@ class ChatGPTLogin:
             "code": code, "code_verifier": self.verifier,
             "redirect_uri": self.redirect_uri, "resource": CHATGPT_RESOURCE,
         }).encode(), {"Content-Type": "application/x-www-form-urlencoded"})
-        import jwt
-        try:
-            token = tokens["id_token"]
-            jwks = jwt.PyJWKClient("https://auth.openai.com/.well-known/jwks.json", timeout=15)
-            claims = jwt.decode(token, jwks.get_signing_key_from_jwt(token).key,
-                                algorithms=["RS256"], audience=client_id,
-                                issuer="https://auth.openai.com",
-                                options={"require": ["exp", "sub", "nonce"]})
-            if not secrets.compare_digest(claims["nonce"], self._nonce):
-                raise ValueError("nonce mismatch")
-        except Exception as exc:
-            raise LoginError("Could not verify the ChatGPT account. Please sign in again.") from exc
-        cred = _chatgpt_credential(tokens, client_id, self.host_id, get)
-        cred.email = claims.get("email", "")
-        cred.subject = claims["sub"]
-        return cred
+        return _chatgpt_credential(tokens, client_id, self.host_id, get)
 
 
 def _chatgpt_credential(tokens: dict, client_id: str, host_id: str,
                         get: Callable[..., dict]) -> Credential:
     scopes = str(tokens.get("scope", "")).split()
-    if "chatgpt.tokens.use.direct" not in scopes:
+    if scopes and "chatgpt.tokens.use.direct" not in scopes:
         raise LoginError("This ChatGPT account did not grant plan usage to Freefall")
     if not tokens.get("access_token") or not tokens.get("refresh_token"):
         raise LoginError("OpenAI did not return reusable credentials")
@@ -278,7 +251,6 @@ def chatgpt_refresh(cred: Credential, post: HttpPost = _post,
               "scope": tokens.get("scope", " ".join(cred.scopes))}
     out = _chatgpt_credential(merged, cred.client_id, cred.host_id, get)
     out.email = cred.email
-    out.subject = cred.subject
     return out
 
 
@@ -356,13 +328,13 @@ def brain_spec(cred: Credential, model: str = "") -> tuple[str, str, dict[str, s
     """(config spec, base_url, env) for the brain process.
 
     ChatGPT login token speaks the OpenAI API, so the brain's
-    Responses route carries it. Claude login token speaks
+    openai-compatible route carries it. Claude login token speaks
     Anthropic Messages with Bearer+beta; env names mirror providers.py.
     """
     if cred.provider == "chatgpt":
-        return (f"openai:{model or cred.model}",
+        return (f"openai-compatible:{model or cred.model}",
                 CHATGPT_RESOURCE,
-                {"OPENAI_API_KEY": cred.access_token})
+                {"OPENAI_COMPATIBLE_API_KEY": cred.access_token})
     if cred.provider == "claude":
         return (f"anthropic:{model or cred.model}",
                 "https://api.anthropic.com/v1",

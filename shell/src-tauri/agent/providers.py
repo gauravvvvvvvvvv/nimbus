@@ -36,7 +36,7 @@ from typing import Any, Callable
 MAX_BYTES = 16 * 1024 * 1024  # a model list, not a download (catalog.py)
 USER_AGENT = "freefall-windows-providers/1"
 ANTHROPIC_VERSION = "2023-06-01"
-MUSE_PLANNER_BASE_URL = "http://127.0.0.1:8795/v1"  # relay-prototype/muse_agent.py
+MUSE_PLANNER_BASE_URL = "http://127.0.0.1:8795/v1"  # agent/muse_agent.py
 
 # Kept in step with upstream first_model.VISION_HINTS.
 VISION_HINTS = (

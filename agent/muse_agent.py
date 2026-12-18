@@ -539,6 +539,7 @@ def _login_done(provider, cred):
 requests = queue.Queue()      # planner requests waiting for Muse
 replies = {}                  # id -> queue of reply text
 state = {"proc": None, "approved": False, "last_log": [], "pending": None, "decided": False}
+runs = {}  # run_id -> per-task state, tasks run in parallel
 lock = threading.Lock()
 
 from live_local import Live, launch, shortcut
@@ -863,11 +864,15 @@ class H(BaseHTTPRequestHandler):
                 _t.sleep(.2)
             self.send_json(item or {"type":"none"})
         elif self.route == "/muse/status":
+            from urllib.parse import urlparse, parse_qs
+            rid = parse_qs(urlparse(self.path).query).get("run_id",[None])[0]
+            run = runs.get(rid) if rid else None
+            src = run or state
             self.send_json({"ok": True, "allowed": sorted(ALLOWED),
-                            "task_running": state.get("running",False),
-                            "run_id":state.get("run_id"), "exit_code":state.get("exit_code"),
-                            "executed":state.get("executed",0),"previewed":state.get("previewed",0),
-                            "log": state["last_log"][-30:]})
+                            "task_running": src.get("running",False),
+                            "run_id":src.get("run_id"), "exit_code":src.get("exit_code"),
+                            "executed":src.get("executed",0),"previewed":src.get("previewed",0),
+                            "log": src.get("last_log",[])[-30:]})
         else:
             self.send_json({"error": "not_found"}, 404)
 
@@ -1130,8 +1135,6 @@ class H(BaseHTTPRequestHandler):
             if not m.get("remote"):
                 _drive_grant_until = time.monotonic() + 1800
         with lock:
-            if state["proc"] and state["proc"].poll() is None:
-                return self.send_json({"error": "task_running"}, 409)
             if not state["approved"] and not FAKE_CMD and not (OWNER and m.get("owner") == OWNER):
                 # No terminal prompt: the shell app shows an approval
                 # pill; Muse retries the task after approval.
@@ -1160,9 +1163,11 @@ class H(BaseHTTPRequestHandler):
                 cmd += ["--yes"]  # consent already given at approval above
             if local_session and not LIVE.valid(m,selected):
                 return self.send_json({"error":"Session ended."},409)
-            state.update(last_log=[],exit_code=None,executed=0,previewed=0,mode=mode,run_id=uuid.uuid4().hex)
+            run={"last_log":[],"exit_code":None,"executed":0,"previewed":0,"mode":mode,"run_id":uuid.uuid4().hex,"running":True,"proc":None}
+            runs[run["run_id"]]=run
+            state.update(last_log=run["last_log"],exit_code=None,executed=0,previewed=0,mode=mode,run_id=run["run_id"])
             nonce = uuid.uuid4().hex
-            state["proc"] = subprocess.Popen(
+            run["proc"] = state["proc"] = subprocess.Popen(
                 stdin=subprocess.PIPE, env={**os.environ, **extra, "FREEFALL_PILL_NONCE": nonce,
                                             "FREEFALL_ALLOW_DRIVE": "0"},
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -1171,14 +1176,15 @@ class H(BaseHTTPRequestHandler):
             state["running"] = True
             audit("task_start", mode=mode, text=m.get("text"),
                   private=m.get("private"))
-            threading.Thread(target=self.pump, args=(state["proc"], nonce), daemon=True).start()
+            threading.Thread(target=self.pump, args=(run["proc"], nonce, run), daemon=True).start()
         self.send_json({"ok": True, "mode": mode, "run_id":state["run_id"]})
 
-    def pump(self, proc, nonce):
+    def pump(self, proc, nonce, run=None):
+        run = run or state
         for line in proc.stdout:
-            if state["proc"] is not proc: return
             if line.startswith(nonce+"result "):
                 _,executed,previewed = line.split()
+                run.update(executed=int(executed),previewed=int(previewed))
                 state.update(executed=int(executed),previewed=int(previewed))
                 continue
             if line.startswith(nonce):
@@ -1188,10 +1194,11 @@ class H(BaseHTTPRequestHandler):
                     proc.stdin.write("yes\n" if ok else "no\n")
                     proc.stdin.flush()
                 continue
-            state["last_log"].append(line.rstrip())
+            run["last_log"].append(line.rstrip())
             print("[freefall]", line.rstrip(), flush=True)
         code=proc.wait()
         with lock:
+            run.update(running=False,exit_code=code)
             if state["proc"] is proc:
                 state.update(running=False,exit_code=code)
         audit("task_end", exit=code)

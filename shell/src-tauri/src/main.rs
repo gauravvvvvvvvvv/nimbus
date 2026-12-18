@@ -536,6 +536,19 @@ fn pill_size(window: tauri::WebviewWindow, height: u32, sheet: bool) -> Result<(
 }
 
 #[tauri::command]
+fn centre_main_window(window: &tauri::WebviewWindow) {
+    // Fixed equal margins left and right: window centred on the
+    // monitor work area, near the top. Set once, never drifts.
+    if let Ok(Some(mon)) = window.current_monitor() {
+        let scale = window.scale_factor().unwrap_or(1.0);
+        let a = mon.work_area();
+        let width = 246.0;
+        let left = a.position.x + (a.size.width as i32 - (width * scale) as i32) / 2;
+        let _ = window.set_size(tauri::LogicalSize::new(width, 224.0));
+        let _ = window.set_position(tauri::PhysicalPosition::new(left, a.position.y + 12));
+    }
+}
+#[tauri::command]
 fn drag_pill(window: tauri::WebviewWindow) { let _ = window.start_dragging(); }
 
 #[tauri::command]
@@ -583,11 +596,7 @@ fn main() {
                 "http://127.0.0.1:8795/v1".into(),
             );
             if let Some(w) = app.get_webview_window("main") {
-                if let Some(mon) = w.primary_monitor()? {
-                    let area = mon.work_area();
-                    let x = area.position.x + (area.size.width as i32 - w.outer_size()?.width as i32)/2;
-                    w.set_position(tauri::PhysicalPosition::new(x, area.position.y + 12))?;
-                }
+                centre_main_window(&w);
                 w.show()?;
             }
             // WebView timers may be suspended when minimized. Wake the owner from native code.
@@ -610,7 +619,9 @@ fn main() {
             let stop = MenuItem::with_id(app, "stop", "Stop task (Esc twice)", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &stop, &quit])?;
-            TrayIconBuilder::new()
+            let tray_icon = app.default_window_icon().cloned();
+            let mut tray_builder = TrayIconBuilder::new()
+                .tooltip("Nimbus")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -641,7 +652,8 @@ fn main() {
                         }
                     }
                 })
-                .build(app)?;
+            if let Some(icon) = tray_icon { tray_builder = tray_builder.icon(icon); }
+            tray_builder.build(app)?;
             Ok(())
         })
         .run(tauri::generate_context!())
