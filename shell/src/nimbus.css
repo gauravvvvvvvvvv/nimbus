@@ -292,3 +292,9 @@ body.on-dark #orb-status{color:#fff!important;text-shadow:none!important}
 #microphone{left:18px;top:27px}
 #capsule-settings{left:182px;top:27px}
 #end-control{left:100px;top:122px}
+/* Speaking: orb pulses with your voice, rings expand, text animates */
+body.speaking .orb-live{animation:speak-pulse .55s ease-in-out infinite}
+body.speaking #cloud-button{filter:drop-shadow(0 0 14px rgba(77,184,255,.75))}
+@keyframes speak-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+body.speaking #orb-status{animation:speak-text .8s ease-in-out infinite}
+@keyframes speak-text{0%,100%{opacity:.65}50%{opacity:1}}

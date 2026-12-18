@@ -3,10 +3,10 @@
  "app": {
   "windows": [
    {
-    "height": 252,
+    "height": 224,
     "label": "main",
     "title": "Nimbus",
-    "width": 268,
+    "width": 246,
     "decorations": false,
     "transparent": true,
     "alwaysOnTop": true,

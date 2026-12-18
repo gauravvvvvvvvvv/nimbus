@@ -438,7 +438,10 @@ async function pollVoice(){
       if(preview)previewTick=Date.now()+2000;
       const s=await nativeModel({action:"listen",session,preview});
       if(token!==session)continue;
-      if(s.ended){resetVoice();message(s.reason);break;}
+      if(s.ended){resetVoice();message(s.reason);
+        if(settings.liveAuto!==false&&localStorage.getItem("nimbus.liveConsent")==="1")
+          setTimeout(()=>{if(!session&&!starting)beginVoice();},2000);
+        break;}
       if(preview&&s.preview){ if(visible("preview-panel"))$("frame-local").src="data:image/jpeg;base64,"+s.preview; adaptToScreen(s.preview); }
       $("screen-state").hidden=!s.frames;
       $("screen-state").title="Local screen preview · "+s.frames+" frames";
@@ -448,6 +451,8 @@ async function pollVoice(){
       $("microphone").setAttribute("aria-label",$("microphone").title);
       $("cloud-button").style.setProperty("--level",Math.min(22,6+s.level*.35)+"px");
       $("cloud-button").style.setProperty("--pulse",String(1+Math.min(.12,s.level/420)));
+      document.body.classList.toggle("speaking",!!s.listening&&(s.level>18||!!s.partial));
+      if(s.listening&&!activeTurn)$("orb-status").textContent=s.partial?("“"+s.partial+"”"):"Listening";
       if(!activeTurn)$("command").placeholder=s.muted?"Mic muted":s.partial||(s.listening?"Listening…":"Starting…");
       if(first&&s.listening&&s.frames){first=false;message("Listening · say “open YouTube”",2200);}
       if(s.call_state)setCompanion(s.call_state==="speaking"?"working":s.call_state==="thinking"?"thinking":"listening");
@@ -463,7 +468,6 @@ async function pollVoice(){
           continue;
         }
         if(document.body.classList.contains("sheet-open")) continue;
-        if(activeTurn){message("Say “stop” to interrupt the current task.");continue;}
         sendTask(words);
       }
       await new Promise(r=>setTimeout(r,150));
@@ -504,17 +508,20 @@ function bindControl(){
 }
 function recordResult(text,mode,note,ok){
   activeTurn=0; setCompanion(ok?"done":"error");
+  if(taskQueue.length)setTimeout(()=>sendTask(taskQueue.shift()),600);
   nowFinish(ok,note);idleHint();message(note,ok?3500:6500);
   addHistory({text,mode,status:note,failed:!ok});
 }
+const taskQueue=[];
 async function sendTask(text){
   text=(text||"").trim();
-  if(!text||activeTurn)return;
+  if(!text)return;
   const local=text.toLowerCase().replace(/[.!?]+$/,"");
-  if(/^(open |show )?(my )?settings$/.test(local)){showView("settings");showPane("models");message("Settings",1500);return;}
+  if(/\bsettings?\b/.test(local)&&local.split(" ").length<=5){showView("settings");showPane("models");message("Settings",1500);return;}
   if(/^(open |show )?(models|model settings)$/.test(local)){openModels();return;}
   if(/^(open |show )?(history|recent tasks)$/.test(local)){showView("history");return;}
   if(/^(call muse|call you)$/.test(local)){callMode=true;requestLive();return;}
+  if(activeTurn){taskQueue.push(text);message("Queued: "+text,2500);return;}
   const turn=++nextTurn;activeTurn=turn;
   const mode=session?"Live":"Request";
   const target=session?sessionTarget:settings.scope==="private"?settings.privateApp:"";
@@ -1163,6 +1170,7 @@ function init() {
 
 }
 init();
+previousHeight=0; setTimeout(sizeBar,300);
 if(settings.liveAuto!==false && localStorage.getItem("nimbus.liveConsent")==="1"){
   callMode=false; setTimeout(()=>{ if(!session&&!starting) beginVoice(); },1200);
 }

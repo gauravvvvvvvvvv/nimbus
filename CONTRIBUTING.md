@@ -1,7 +1,7 @@
 # Contributing to Nimbus
 
 Thanks for helping. Nimbus is a Windows voice-control app: a Tauri shell
-(`shell/`), a local Python agent and relay (`relay-prototype/`), the
+(`shell/`), a local Python agent and relay (`agent/`), the
 brain (`brain/`), model providers (`providers/`), and a Windows mic
 helper (`voice/`).
 
@@ -38,10 +38,10 @@ dependencies, logs, or generated images.
 ## Tests
 
 ```powershell
-python -m pytest providers voice packaging relay-prototype -q
+python -m pytest providers voice packaging agent -q
 cd shell; npm run build
 ```
 
 ## Licence
 
-MIT. Portions derived from Freefall keep their MIT notice in LICENSE.
+MIT. See LICENSE.

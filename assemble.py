@@ -22,14 +22,17 @@ shutil.copytree("brain/freefall",py/"Lib/site-packages/freefall",dirs_exist_ok=T
 shutil.copy("repo/clients/target/release/freefall-windows.exe",root/"bin")
 shutil.copytree("shell/src-tauri/agent",root/"agent",dirs_exist_ok=True)
 for name in ("muse_agent.py","relay_agent.py","e2e.py","permissions.py","live_local.py","stt_local.py"):
- shutil.copy("relay-prototype/"+name,root/"agent")
- shutil.copy("relay-prototype/"+name,"shell/src-tauri/agent")
+ shutil.copy("agent/"+name,root/"agent")
+ shutil.copy("agent/"+name,"shell/src-tauri/agent")
 shutil.copy("shell/src-tauri/target/release/freefall-windows-shell.exe",root/"Nimbus.exe")
 shutil.copy("repo/LICENSE",root/"LICENSE.txt")
+if not Path("agent/vendor/websockets").exists():
+    _sp.run([sys.executable,"-m","pip","install","--target","agent/vendor","websockets==15.0.1"],check=True)
+shutil.copytree("agent/vendor","shell/src-tauri/agent/vendor",dirs_exist_ok=True)
 with zipfile.ZipFile("Muse.pyz","w",zipfile.ZIP_DEFLATED) as z:
- z.write("relay-prototype/muse_console.py","__main__.py")
- z.write("relay-prototype/e2e.py","e2e.py")
- vendor=Path("relay-prototype/vendor")
+ z.write("agent/muse_console.py","__main__.py")
+ z.write("agent/e2e.py","e2e.py")
+ vendor=Path("agent/vendor")
  for f in vendor.rglob("*"):
   if f.is_file() and (f.suffix==".py" or "LICENSE" in f.name):
    z.write(f,str(f.relative_to(vendor)))

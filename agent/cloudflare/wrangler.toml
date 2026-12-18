@@ -1,0 +1,22 @@
+name = "freefall-relay"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# One Durable Object per pairing-code room (hibernatable WebSockets).
+[[durable_objects.bindings]]
+name = "RELAY_ROOM"
+class_name = "RelayRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayRoom"]
+
+# Optional limits, same names as relay.py env knobs.
+# [vars]
+# RELAY_PAIRING_TIMEOUT = "60"
+# RELAY_MAX_TTL = "28800"
+# RELAY_DEFAULT_TTL = "1800"
+# RELAY_MAX_CONSOLE_BYTES = "65536"
+# RELAY_MAX_AGENT_BYTES = "4194304"
+# RELAY_CONSOLE_RATE = "120"
+# RELAY_AGENT_RATE = "1200"
