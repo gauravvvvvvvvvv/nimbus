@@ -221,3 +221,28 @@ button:active{transform:scale(.96)}
 #cloud-button.phase-done .blob{animation-duration:8s}
 #cloud-button.phase-error .orb-live{filter:hue-rotate(-42deg) saturate(1.4);animation:orb-shake .4s ease-in-out 3}
 @keyframes orb-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+/* Floating bubbles, no square card: orb centre, buttons orbit it */
+#control{background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;
+ position:relative;width:252px;margin:0 auto;padding:0 0 6px;overflow:visible}
+#cloud-button{position:absolute;left:50%;top:26px;transform:translateX(-50%);z-index:3}
+#orb-actions{position:absolute;left:0;right:0;top:0;height:118px;pointer-events:none;z-index:4}
+#orb-actions button{position:absolute;pointer-events:auto;background:rgba(255,255,255,.92);color:#1d1d1f;
+ border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;
+ box-shadow:0 4px 14px rgba(30,40,80,.16);cursor:pointer}
+#orb-actions button:hover{background:#fff;animation-play-state:paused}
+#capsule-mic{left:2px;top:58px;animation:orbit-a 7s ease-in-out infinite}
+#capsule-settings{right:0;top:58px;animation:orbit-b 7s ease-in-out infinite}
+#capsule-stop{right:38px;top:102px;animation:orbit-c 7s ease-in-out infinite;color:#c62f3b}
+@keyframes orbit-a{0%,100%{transform:translate(0,0)}25%{transform:translate(7px,-9px)}50%{transform:translate(13px,0)}75%{transform:translate(7px,8px)}}
+@keyframes orbit-b{0%,100%{transform:translate(0,0)}25%{transform:translate(-7px,8px)}50%{transform:translate(-13px,0)}75%{transform:translate(-7px,-9px)}}
+@keyframes orbit-c{0%,100%{transform:translate(0,0)}50%{transform:translate(-10px,-6px)}}
+#orb-status{margin:128px auto 0;width:fit-content;max-width:230px;background:rgba(255,255,255,.92);
+ border-radius:999px;padding:5px 14px;font-size:15px;box-shadow:0 4px 14px rgba(30,40,80,.14)}
+#orb-detail{margin:6px auto 0;width:fit-content;max-width:236px;background:rgba(255,255,255,.85);
+ border-radius:14px;padding:4px 11px;font-size:12px;box-shadow:0 3px 10px rgba(30,40,80,.10)}
+#orb-detail:empty{display:none}
+#command-row{margin:8px auto 0;width:238px;background:rgba(255,255,255,.94);border-radius:999px;
+ box-shadow:0 4px 14px rgba(30,40,80,.14);padding:3px 6px}
+#toast{max-width:224px;font-size:12px;padding:7px 13px;border-radius:999px;bottom:8px}
+.orb-live{background:radial-gradient(circle at 35% 28%,#c9efff,#63c2ff 40%,#2f8df6 72%,#6a63e8)}
