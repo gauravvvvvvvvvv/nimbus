@@ -1,9 +1,14 @@
 # Nimbus
 
-Talk to Muse, it acts on your PC. Nimbus is a Windows voice-control app:
-call Muse from the app, speak, and Muse replies aloud and can operate
-your computer with your approval. Offline speech recognition is built in
-as a fallback.
+Talk to your AI, it acts on your PC. Nimbus is a Windows voice-control
+app with its own design: a colored orb on top, plain status text below
+it, no icon clutter. Call Muse from the app, sign in with ChatGPT or
+Claude, use any API key, or run a local model. Offline speech
+recognition is built in as a fallback.
+
+Inspired by [Freefall](https://github.com/walidboulanouar/freefall).
+Nimbus is its own product and design; portions derived from Freefall
+keep their MIT notice in [LICENSE](LICENSE).
 
 ## Features
 
@@ -19,8 +24,16 @@ as a fallback.
   click) before sending, deleting, paying, credentials, quitting.
   Esc twice stops everything. Password values are never read or sent.
   No telemetry. In-app notifications only.
-- **Minimal UI** — compact capsule + orb companion, macOS/iOS-style
-  settings: Models, Voice, Safety, History, Doctor, About.
+- **Minimal UI** — orb on top, status text below it (Idle, Listening,
+  Thinking, Running, Waiting, Done), plain text actions, macOS-style
+  colored frosted glass. Settings are only Models, Voice, Safety,
+  History, Doctor, About. No junk options.
+- **Any AI** — in-app: Muse pairing, ChatGPT sign-in, Claude sign-in,
+  any API key, local models. Over the relay: any agent that can run a
+  WebSocket client can pair with a code and drive Nimbus the way Muse
+  does. A plain ChatGPT chat cannot hold a relay connection by itself;
+  use the in-app ChatGPT sign-in, or an MCP/HTTP bridge (planned) so
+  ChatGPT and other tool-using AIs can call Nimbus as tools.
 
 ## Install
 
@@ -59,5 +72,6 @@ python test_pairing.py
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Portions derived from the MIT-licensed
-Freefall project retain their original copyright notice there.
+MIT. See [LICENSE](LICENSE). Nimbus is inspired by Freefall; portions
+derived from the MIT-licensed Freefall project retain their original
+copyright notice there. Anyone can use Nimbus with any AI above.
