@@ -13,7 +13,11 @@ with zipfile.ZipFile(py/"python311.zip","w",zipfile.ZIP_DEFLATED) as z:
   if rel.parts[0] not in ("site-packages","test","idlelib","tkinter","ensurepip"):
    z.write(f,str(rel))
 (py/"python311._pth").write_text("python311.zip\nDLLs\nLib/site-packages\n../../agent\n")
+import subprocess as _sp
+if not Path("brainlib").exists():
+    _sp.run([sys.executable,"-m","pip","install","--target","brainlib","-r","requirements.txt"],check=True)
 shutil.copytree("brainlib",py/"Lib/site-packages",dirs_exist_ok=True)
+shutil.copytree("brain/freefall",py/"Lib/site-packages/freefall",dirs_exist_ok=True)
 (root/"bin").mkdir(exist_ok=True)
 shutil.copy("repo/clients/target/release/freefall-windows.exe",root/"bin")
 shutil.copytree("shell/src-tauri/agent",root/"agent",dirs_exist_ok=True)
