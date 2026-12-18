@@ -23,7 +23,7 @@ import argparse, asyncio, base64, hashlib, json, os, re, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor"))
 from websockets.asyncio.client import connect
 
-DEFAULT_SCOPES = ["observe", "dry-run", "guide", "planner"]
+DEFAULT_SCOPES = ["observe", "dry-run", "guide", "planner", "drive"]
 # E2E envelopes on by default, mirroring relay_agent (FREEFALL_E2E=0
 # disables). Payloads queue until the agent's e2e_hello arrives.
 import e2e as _e2e
@@ -359,7 +359,7 @@ if __name__ == "__main__":
     ap = sub.add_parser("approve", help="Sign in with Muse: approve a "
                         "login code from the app, save session token")
     ap.add_argument("login_code")
-    ap.add_argument("--scopes", default="dry-run,guide,observe,planner")
+    ap.add_argument("--scopes", default="dry-run,guide,observe,planner,drive")
     sub.add_parser("connect", help="resume with saved token")
     sub.add_parser("revoke", help="revoke saved token at the relay")
     sub.add_parser("status"); sub.add_parser("stop")
