@@ -131,6 +131,26 @@ async def main():
         assert err["error"] == "scope_denied", err
         print("drive scope_denied ok")
 
+        # Token must survive reconnects until expiry/revoke (regression:
+        # paired -> status resume -> next connect token_invalid).
+        await console.ws.close()  # abrupt disconnect, no leave
+        await asyncio.sleep(1)
+        console = await Console(RELAY, token=saved["session_token"],
+                                room=saved["room"], secret=saved["secret"]).connect(pair_timeout=10)
+        assert console.session.get("resumed")
+        await console.status()
+        st = await console.wait_for("status", 10)
+        assert st["ok"], st
+        await console.close()  # polite leave must not burn token either
+        await asyncio.sleep(1)
+        console = await Console(RELAY, token=saved["session_token"],
+                                room=saved["room"], secret=saved["secret"]).connect(pair_timeout=10)
+        assert console.session.get("resumed")
+        await console.status()
+        st = await console.wait_for("status", 10)
+        assert st["ok"], st
+        print("token survives abrupt + polite reconnects ok")
+
         # App Revoke button: command file -> relay revoke -> token dead,
         # fresh login code issued.
         with open(command_file, "w") as f:

@@ -72,12 +72,16 @@ class Live:
         self.partial=""
         self.provider=None
         self.target=None
+        self.diag={"helper_path":"","spawn_error":"","recognizer":"",
+                   "last_error":"","state":"idle","level_at":0,
+                   "searched":[]}
         self.brain={}
         self.frames=0
 
     def spawn(self,name,args,env=None):
         proc=subprocess.Popen(args,stdout=subprocess.PIPE if name!="brain" else subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,stdin=subprocess.PIPE,env=env,
+            stderr=subprocess.PIPE if name=="mic" else subprocess.DEVNULL,
+            stdin=subprocess.PIPE,env=env,
             creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         self.children[name]=proc
         return proc
@@ -134,25 +138,81 @@ class Live:
                     self.stop("Session ended")
                     return
 
+    def helper_candidates(self):
+        here=Path(__file__).resolve().parent
+        raw=[os.environ.get("NIMBUS_VOICE_EXE",""),
+             self.folder/"NimbusVoice.exe",          # bin/ (BIN parent)
+             self.folder.parent/"agent"/"NimbusVoice.exe",
+             self.folder/"agent"/"NimbusVoice.exe",
+             here/"NimbusVoice.exe",                  # agent/ script dir
+             here.parent/"bin"/"NimbusVoice.exe",
+             here.parent/"NimbusVoice.exe"]
+        out=[]
+        for c in raw:
+            if c and str(c) not in out: out.append(str(c))
+        return out
+
+    def diagnostics(self):
+        cands=self.helper_candidates()
+        found=next((c for c in cands if Path(c).exists()),"")
+        return {**self.diag,"helper_path":found or self.diag["helper_path"],
+                "helper_exists":bool(found),"searched":cands,
+                "listening":self.ready,"level":self.level,
+                "log_file":str(Path.home()/".freefall"/"logs"/"voice.log")}
+
+    def _voice_log(self,line):
+        try:
+            p=Path.home()/".freefall"/"logs"; p.mkdir(parents=True,exist_ok=True)
+            with open(p/"voice.log","a",encoding="utf8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S ")+line+"\n")
+        except OSError: pass
+
     def microphone(self):
-        exe=self.folder/"NimbusVoice.exe"
-        if not exe.exists():
-            raise RuntimeError("Microphone helper NimbusVoice.exe is missing beside the app. "
-                "Rebuild/reinstall Nimbus (assemble.py compiles voice/NimbusVoice.cs).")
+        cands=self.helper_candidates()
+        exe=next((Path(c) for c in cands if Path(c).exists()),None)
+        self.diag["searched"]=cands
+        if exe is None:
+            self.diag.update(state="missing",spawn_error=
+                "NimbusVoice.exe not found; searched: "+", ".join(cands))
+            self._voice_log(self.diag["spawn_error"])
+            raise RuntimeError(self.diag["spawn_error"]+
+                ". Rebuild with assemble.py.")
+        self.diag.update(helper_path=str(exe),spawn_error="",state="spawning")
         device=os.environ.get("NIMBUS_MIC_DEVICE","")
-        proc=self.spawn("mic",[exe]+([device] if device else []))
+        try:
+            proc=self.spawn("mic",[str(exe)]+([device] if device else []))
+        except OSError as e:
+            self.diag.update(state="spawn_failed",spawn_error=repr(e))
+            self._voice_log("spawn failed: "+repr(e)); raise
+        self._voice_log(f"spawned {exe} pid={proc.pid} device={device or 'default'}")
         threading.Thread(target=self.listen,args=(proc,),daemon=True).start()
+        threading.Thread(target=self._stderr,args=(proc,),daemon=True).start()
+
+    def _stderr(self,proc):
+        for raw in proc.stderr:
+            line=raw.decode("utf8","replace").strip()
+            if line:
+                self._voice_log("stderr: "+line)
+                with self.guard: self.diag["last_error"]=line
 
     def listen(self,proc):
         for raw in proc.stdout:
-            kind,_,value=raw.decode("utf8","replace").strip().partition(" ")
+            line=raw.decode("utf8","replace").strip()
+            if line and not line.startswith("level "):
+                self._voice_log("helper: "+line)
+            kind,_,value=line.partition(" ")
             with self.guard:
+                if kind=="state":
+                    self.diag["recognizer"]=value; self.diag["state"]="ready"
+                if kind=="error":
+                    self.diag["last_error"]=value; self.diag["state"]="error"
                 if self.children.get("mic") is not proc: return
                 if kind=="error":
                     self.stop(value)
                     return
                 if kind=="ready": self.ready=True
-                if kind=="level": self.level=int(value)
+                if kind=="level":
+                    self.level=int(value); self.diag["level_at"]=time.time()
                 if kind=="partial": self.partial=value
                 if kind in ("command","unclear"):
                     self.partial=""
@@ -173,6 +233,25 @@ class Live:
         with self.guard:
             if self.children.get("screen") is proc:
                 self.stop("Screen capture stopped. Check your display or private app.")
+
+    def voice_test(self):
+        """Settings test: spawn ONLY the mic helper (no screen/brain),
+        report helper path/state/level/last error. Auto-stops in 15s."""
+        with self.guard:
+            if self.token:
+                return {**self.diagnostics(),"note":"Live already running"}
+            proc=self.children.get("mic")
+            if not proc or proc.poll() is not None:
+                self.microphone()
+                threading.Timer(15,self._test_stop).start()
+            return self.diagnostics()
+
+    def _test_stop(self):
+        with self.guard:
+            if self.token: return
+            proc=self.children.pop("mic",None)
+            if proc and proc.poll() is None: proc.terminate()
+            self.ready=False; self.level=0; self.diag["state"]="idle"
 
     def valid(self,m,selected):
         with self.guard:
@@ -195,6 +274,7 @@ class Live:
                 else: self.microphone()
             preview=base64.b64encode(self.frame).decode() if self.frame and m.get("preview") else ""
             result={"listening":self.ready,"muted":"mic" not in self.children,"level":self.level,
+                "voice_diag":self.diagnostics(),
                 "frames":self.frames,"preview":preview,"partial":self.partial,"events":list(self.events)}
             self.events.clear()
             return result

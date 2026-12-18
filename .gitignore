@@ -6,3 +6,5 @@ dist/
 *.exe
 *.zip
 __pycache__/
+*.log
+*.patch

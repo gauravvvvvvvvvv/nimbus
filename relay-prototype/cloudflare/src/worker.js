@@ -69,6 +69,44 @@ export class RelayRoom {
     this.login = null;      // {hash, expiresAt, consumed, attempts, timer}
     this.token = null;      // {hash, scopes, expiresAt, sessionId}
     this.limiters = new WeakMap();
+    // Hibernation: DO memory is wiped while hibernatable sockets live.
+    // Token/login/session metadata MUST persist in DO storage or a
+    // resumed console gets token_invalid and the agent looks offline.
+    this.ready = state.blockConcurrencyWhile(async () => {
+      const saved = await state.storage.get(["token", "login", "sessionMeta"]);
+      this.token = saved.get("token") || null;
+      this.login = saved.get("login") || null;
+      this.sessionMeta = saved.get("sessionMeta") || null;
+      this.restoreSockets();
+    });
+  }
+
+  log(...a) { console.log(new Date().toISOString(), ...a); }
+  async persist() {
+    await this.state.storage.put({
+      token: this.token,
+      login: this.login ? { ...this.login, timer: undefined } : null,
+      sessionMeta: this.session ? {
+        sessionId: this.session.sessionId,
+        scopes: [...this.session.scopes],
+        expiresAt: this.session.expiresAt,
+        ttlSeconds: this.session.ttlSeconds } : null,
+    });
+  }
+  restoreSockets() {
+    for (const ws of this.state.getWebSockets()) {
+      const att = ws.deserializeAttachment() || {};
+      if (att.role === "agent") this.agent = ws;
+      if (att.role === "console" && this.sessionMeta &&
+          att.sessionId === this.sessionMeta.sessionId) {
+        this.session = { ws, sessionId: this.sessionMeta.sessionId,
+          scopes: new Set(this.sessionMeta.scopes),
+          expiresAt: this.sessionMeta.expiresAt,
+          ttlSeconds: this.sessionMeta.ttlSeconds };
+      }
+    }
+    this.log("restore agent=", !!this.agent, "session=", !!this.session,
+             "token=", !!this.token);
   }
 
   send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch {} }
@@ -90,14 +128,21 @@ export class RelayRoom {
 
   async alarm() {
     // Session expiry (also checked inline on every message).
+    await this.ready;
     if (this.session && Date.now() >= this.session.expiresAt * 1000)
       await this.endSession("session_expired");
+    else if (this.token && Date.now() / 1000 >= this.token.expiresAt) {
+      this.token = null; await this.persist();
+    }
   }
 
   async endSession(event, reason = "", clearToken = true) {
     const session = this.session;
     this.session = null;
+    // Token survives disconnects; only revoke/expiry clears it.
     if (clearToken) this.token = null;
+    this.log("endSession", event, reason, "clearToken=", clearToken);
+    await this.persist();
     if (!session) return;
     const msg = { type: event, session_id: session.sessionId, reason };
     this.send(session.ws, msg);
@@ -164,6 +209,9 @@ export class RelayRoom {
       paired.token_expires_at = this.session.expiresAt;
       paired.room = pending.code;
     }
+    pending.ws.serializeAttachment({ stage: "joined", role: "console",
+      code: pending.code, sessionId: this.session.sessionId });
+    await this.persist();
     this.send(pending.ws, paired);
     this.send(this.agent, { type: "session_started", ...base,
       via: pending.kind || "pairing" });
@@ -171,11 +219,14 @@ export class RelayRoom {
 
   registerLoginCode(hello) {
     const h = hello.login_code_hash || "";
-    if (!/^[0-9a-f]{64}$/.test(h) || this.session) return false;
+    if (!/^[0-9a-f]{64}$/.test(h) || this.session || this.token) return false;
+    if (this.login && this.login.hash === h && this.login.consumed)
+      return false;  // never resurrect a burned code on reconnect
     const ttl = Math.max(30, Math.min(+(hello.login_expires_in || 600), 900));
     if (this.login) clearTimeout(this.login.timer);
     this.login = { hash: h, expiresAt: Date.now() / 1000 + ttl,
       consumed: false, attempts: 0, timer: null };
+    this.persist().catch(() => {});
     this.login.timer = setTimeout(() => {
       if (!this.login || this.login.hash !== h || this.login.consumed) return;
       this.login.consumed = true;
@@ -201,6 +252,7 @@ export class RelayRoom {
   }
 
   async webSocketMessage(ws, raw) {
+    await this.ready; if (!this.agent || !this.session) this.restoreSockets();
     const att = ws.deserializeAttachment() || {};
     if (att.stage === "hello") return this.handleHello(ws, raw);
     const role = att.role;
@@ -262,6 +314,7 @@ export class RelayRoom {
   }
 
   async handleHello(ws, raw) {
+    await this.ready; this.restoreSockets();
     let hello;
     try { hello = JSON.parse(raw); } catch { hello = {}; }
     const { code, role } = hello;
@@ -272,9 +325,9 @@ export class RelayRoom {
     }
     ws.serializeAttachment({ stage: "joined", role, code });
     if (role === "agent") {
-      if (this.agent) {
-        this.send(ws, { type: "error", error: "agent_already_connected" });
-        return this.closeQuietly(ws, 1008, "agent_already_connected");
+      if (this.agent && this.agent !== ws) {
+        this.log("replacing stale agent socket");
+        this.closeQuietly(this.agent, 1000, "replaced by reconnect");
       }
       this.agent = ws;
       this.send(ws, { type: "joined", role,
@@ -294,14 +347,18 @@ export class RelayRoom {
         this.send(ws, { type: "error", error: "token_invalid" });
         return this.closeQuietly(ws, 1008, "token invalid");
       }
-      if (this.session) {
-        this.send(ws, { type: "error", error: "console_already_active" });
-        return this.closeQuietly(ws, 1000, "console already active");
+      if (this.session && this.session.ws !== ws) {
+        this.log("token resume replacing stale console socket");
+        this.closeQuietly(this.session.ws, 1000, "resumed elsewhere");
+        this.session = null;
       }
+      ws.serializeAttachment({ stage: "joined", role: "console",
+        code, sessionId: tok.sessionId });
       this.session = { ws, sessionId: tok.sessionId, scopes: tok.scopes,
         expiresAt: tok.expiresAt,
         ttlSeconds: Math.floor(tok.expiresAt - Date.now() / 1000) };
       await this.state.storage.setAlarm(tok.expiresAt * 1000);
+      await this.persist();
       const base = { session_id: tok.sessionId,
         scopes: [...tok.scopes].sort(), expires_at: tok.expiresAt,
         ttl_seconds: this.session.ttlSeconds };
@@ -355,6 +412,7 @@ export class RelayRoom {
     }, this.cfg.pairingTimeout * 1000);
     this.pending = { ws, requestId, meta: hello, requestedScopes: scopes,
       timer, kind, code };
+    this.log("pairing_pending agent_online=", !!this.agent, "kind=", kind);
     this.send(ws, { type: "pairing_pending", request_id: requestId,
       requested_scopes: [...scopes].sort(),
       agent_online: !!this.agent, expires_in: this.cfg.pairingTimeout });
@@ -362,6 +420,7 @@ export class RelayRoom {
   }
 
   async webSocketClose(ws) {
+    await this.ready;
     const att = ws.deserializeAttachment() || {};
     if (att.role === "agent" && this.agent === ws) {
       this.agent = null;

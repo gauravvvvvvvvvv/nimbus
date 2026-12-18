@@ -41,5 +41,8 @@ if not speech:
 subprocess.run([csc[0],"/nologo","/target:exe",
   "/reference:"+speech[-1],
   "/out:"+str(root/"agent"/"NimbusVoice.exe"),str(Path("voice")/"NimbusVoice.cs")],check=True)
-shutil.copy(root/"agent"/"NimbusVoice.exe","shell/src-tauri/agent/NimbusVoice.exe")
-print("NimbusVoice.exe built")
+for dest in ("shell/src-tauri/agent/NimbusVoice.exe",
+             str(root/"bin"/"NimbusVoice.exe"),
+             str(root/"NimbusVoice.exe")):
+    shutil.copy(root/"agent"/"NimbusVoice.exe",dest)
+print("NimbusVoice.exe built -> agent/, bin/, app root, shell agent/")

@@ -110,6 +110,10 @@ def load_or_make_code():
     return code
 
 
+def log(msg):
+    print(f"[relay-agent {time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
 def http(path, data=None, timeout=10):
     """Blocking muse_agent call; run via asyncio.to_thread."""
     req = urllib.request.Request(
@@ -215,6 +219,12 @@ class RelayAgent:
     # ------------------------------------------------------------ pairing
     async def handle_pairing_request(self, m):
         if self.pending or self.token_info or (LOGIN_MODE and m.get("kind") != "login"):
+            log(f"pairing request refused: pending={bool(self.pending)} "
+                f"token_active={bool(self.token_info)} kind={m.get('kind')}")
+            await self.send({"type": "pairing_decision",
+                             "request_id": m.get("request_id"),
+                             "approve": False, "scopes": [],
+                             "reason": "already_connected_or_busy"})
             return
         requested = set(m.get("requested_scopes") or [])
         grantable = sorted(requested & ALLOWED)
@@ -252,9 +262,22 @@ class RelayAgent:
 
     async def wait_shell_decision(self, m, grantable):
         """Surface pending in muse_agent, poll for the shell's decision."""
-        await asyncio.to_thread(http, "/muse/pairing-request", {
-            "id": m["request_id"], "label": m.get("label"), "requested_scopes": grantable,
-            "fingerprint": m.get("fingerprint"), "source": "relay"})
+        # Retry surfacing the pill: muse_agent may be restarting or busy
+        # with a stale pending entry. Never let the request die silently.
+        for attempt in range(20):
+            try:
+                code, resp = await asyncio.to_thread(
+                    http, "/muse/pairing-request", {
+                        "id": m["request_id"], "label": m.get("label"),
+                        "requested_scopes": grantable,
+                        "fingerprint": m.get("fingerprint"),
+                        "source": "relay"}, 5)
+                log(f"pairing pill surfaced: http={code} {resp}")
+                if code == 200:
+                    break
+            except Exception as e:
+                log(f"pairing pill surface failed ({attempt}): {e!r}")
+            await asyncio.sleep(2)
         deadline = time.time() + 55  # relay pairing timeout is 60s
         while time.time() < deadline:
             await asyncio.sleep(1)
@@ -392,14 +415,25 @@ class RelayAgent:
             self._e2e_queue = []
         url = RELAY_URL if "room=" in RELAY_URL else \
             RELAY_URL + ("&" if "?" in RELAY_URL else "?") + "room=" + self.code
-        async with connect(url, max_size=8 * 1024 * 1024) as ws:
+        # ping keepalive: idle wss through Cloudflare/hibernation was
+        # dropping the agent, so pairing saw agent_online=false.
+        async with connect(url, max_size=8 * 1024 * 1024,
+                           ping_interval=20, ping_timeout=20,
+                           close_timeout=5) as ws:
             self.ws = ws
             hello = {"code": self.code, "role": "agent",
                      "label": "freefall-laptop"}
-            if LOGIN_MODE:
+            if LOGIN_MODE and self.login_code:
+                # Only register an unconsumed code. Re-registering after
+                # pairing resurrected the burned code in the relay.
                 hello["login_code_hash"] = self.code  # room == hash
                 hello["login_expires_in"] = LOGIN_TTL
-                self.login_expires_at = time.time() + LOGIN_TTL
+                if not self.login_expires_at:
+                    self.login_expires_at = time.time() + LOGIN_TTL
+                hello["login_expires_in"] = max(
+                    30, int(self.login_expires_at - time.time()))
+            if self.bound_id:
+                hello["session_id"] = self.bound_id
             await ws.send(json.dumps(hello))
             self.error = None
             self.write_status(True)
@@ -500,11 +534,16 @@ class RelayAgent:
                                "planner_reply"):
                         await self.handle_console(m)
             finally:
-                if LOGIN_MODE:
-                    self.rotate = True
-                if self.token_info or self.pending:
+                # A dropped socket is NOT a revoke. Token, granted scopes,
+                # deadline and login code survive reconnect in the same
+                # room; rotate only on explicit revoke/expiry/denial
+                # (self.rotate set by those paths). Rotating here was
+                # invalidating Muse's token after one status resume.
+                log(f"relay socket closed rotate={self.rotate} "
+                    f"token_active={bool(self.token_info)}")
+                if self.pending:
                     await asyncio.to_thread(http, "/muse/stop", {})
-                self.pending = self.token_info = None
+                self.pending = None
                 pump.cancel()
                 cmd_pump.cancel()
                 self.ws = None
@@ -531,7 +570,7 @@ class RelayAgent:
                 delay = 1.0
                 continue
             await asyncio.sleep(delay + random.uniform(0, delay / 2))
-            delay = min(delay * 2, 60)
+            delay = min(delay * 2, 15)
 
 
 if __name__ == "__main__":

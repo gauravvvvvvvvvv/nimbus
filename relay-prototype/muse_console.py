@@ -90,7 +90,12 @@ class Console:
     async def connect(self, pair_timeout=70):
         url = self.relay if "room=" in self.relay else \
             self.relay + ("&" if "?" in self.relay else "?") + "room=" + self.code
-        self.ws = await connect(url, max_size=8 * 1024 * 1024)
+        try:
+            self.ws = await connect(url, max_size=8 * 1024 * 1024,
+                                    ping_interval=20, ping_timeout=20,
+                                    proxy=True)
+        except TypeError:  # older websockets without proxy kwarg
+            self.ws = await connect(url, max_size=8 * 1024 * 1024)
         hello = {"code": self.code, "role": "console",
                  "label": self.label, "requested_scopes": self.scopes}
         if self.login_code:

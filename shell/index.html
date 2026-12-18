@@ -370,55 +370,12 @@
     </div>
 
     <div class="pane" data-pane-body="remote">
-      <h3 class="form-head">Remote console</h3>
+      <h3 class="form-head">Remote</h3>
       <div class="form-card">
-        <label class="field-label" for="remote-agent-url">Agent address</label>
-        <input id="remote-agent-url" class="text-field" autocomplete="off">
-        <div class="row wrap">
-          <button id="remote-connect" class="primary-btn">Connect</button>
-          <span id="remote-status" class="muted small">not connected</span>
-          <span class="spacer"></span>
-          <label class="check-inline"><input type="checkbox" id="planner-poll"> Planner inbox</label>
-        </div>
-        <figure id="screen-wrap">
-          <img id="live-screen" alt="Laptop screen frame from the agent">
-          <figcaption id="screen-caption" class="fineprint">No frame yet. Frames arrive with planner requests.</figcaption>
-        </figure>
-        <label class="field-label" for="remote-task">Task for the laptop</label>
-        <div class="row wrap">
-          <select id="remote-mode" class="mini-select"><option>dry-run</option><option>background</option><option>guide</option><option>drive</option></select>
-          <input id="remote-task" class="text-field grow" placeholder="task text">
-          <input id="remote-private" class="text-field" placeholder="private app" size="12">
-        </div>
-        <div class="row">
-          <button id="remote-send" class="primary-btn">Send</button>
-          <button id="remote-stop" class="secondary-btn">Stop</button>
-        </div>
-      </div>
-      <h3 class="form-head">Planner request</h3>
-      <div class="form-card" id="planner-box">
-        <p id="planner-empty" class="fineprint">No request waiting. Turn on Planner inbox; when the brain asks Muse to plan, the frame and task land here.</p>
-        <div id="planner-live" class="hidden">
-          <p><strong>Task:</strong> <span id="planner-text"></span></p>
-          <details><summary class="fineprint">Brain instructions</summary><pre id="planner-system"></pre></details>
-          <label class="field-label" for="planner-reply">Command lines, one per line</label>
-          <textarea id="planner-reply" class="text-field mono" rows="4" spellcheck="false" placeholder="click 640 360&#10;type &quot;hello&quot;&#10;done &quot;typed hello&quot;"></textarea>
-          <div class="row wrap">
-            <button data-insert="click " class="link-btn">click</button>
-            <button data-insert="type &quot;&quot;" class="link-btn">type</button>
-            <button data-insert="press " class="link-btn">press</button>
-            <button data-insert="scroll " class="link-btn">scroll</button>
-            <button data-insert="done &quot;&quot;" class="link-btn">done</button>
-            <span class="spacer"></span>
-            <button id="planner-submit" class="primary-btn">Send plan</button>
-          </div>
-          <p class="fineprint">Lines go through Nimbus's safety gate on the laptop. Risky steps still ask first.</p>
-        </div>
-      </div>
-      <h3 class="form-head">Agent</h3>
-      <div class="form-card">
-        <label class="field-label" for="set-agent-url">Laptop agent address</label>
-        <input id="set-agent-url" class="text-field" autocomplete="off">
+        <p class="fineprint">Muse connects from chat with the login code in
+        Settings &gt; Models &gt; Muse. Pairing asks here first; scopes and
+        expiry show there once connected. Nothing to configure here.</p>
+        <div class="row"><button id="remote-open-models" class="primary-btn">Open Muse sign-in</button></div>
       </div>
     </div>
 

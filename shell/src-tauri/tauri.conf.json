@@ -33,7 +33,9 @@
    "agent/providers.py": "agent/providers.py",
    "agent/e2e.py": "agent/e2e.py",
    "agent/vendor/": "agent/vendor/",
-   "agent/live_local.py": "agent/live_local.py"
+   "agent/live_local.py": "agent/live_local.py",
+   "agent/NimbusVoice.exe": "agent/NimbusVoice.exe",
+   "agent/permissions.py": "agent/permissions.py"
   },
   "windows": {},
   "icon": [

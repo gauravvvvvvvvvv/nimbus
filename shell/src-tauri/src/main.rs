@@ -508,6 +508,7 @@ async fn model_action(mut data: serde_json::Value) -> Result<String,String> {
 fn attention(app: tauri::AppHandle, pairing: bool) {
     use tauri_plugin_notification::NotificationExt;
     if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_always_on_top(true);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.request_user_attention(Some(tauri::UserAttentionType::Critical));
@@ -569,7 +570,7 @@ fn main() {
             brain_stop,
             relay_start,
             relay_stop,
-            pill_size, drag_pill, quit_nimbus, planner_url, model_action, pairing_decide,
+            pill_size, drag_pill, quit_nimbus, planner_url, model_action, pairing_decide, attention,
             pairing_pending,
             doctor_run,
             store_key,

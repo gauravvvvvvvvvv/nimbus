@@ -909,6 +909,14 @@ class H(BaseHTTPRequestHandler):
             if not OWNER or m.get("owner") != OWNER:
                 return self.send_json({"error":"owner_only"},403)
             action = m.get("action")
+            if action == "voice_diag":
+                return self.send_json(LIVE.diagnostics())
+            if action == "voice_test":
+                try:
+                    return self.send_json(LIVE.voice_test())
+                except Exception as e:
+                    return self.send_json({**LIVE.diagnostics(),
+                                           "error": str(e)}, 400)
             if action in ("listen", "mute"):
                 return self.send_json(LIVE.poll(m))
             if action == "end":
@@ -920,8 +928,9 @@ class H(BaseHTTPRequestHandler):
                     if selected["provider"] == "demo":
                         return self.send_json({"error":"Choose a connected assistant first."},400)
                     return self.send_json(LIVE.start(selected,m.get("private"),planner_env(selected)))
-                except Exception:
-                    return self.send_json({"error":"Could not start voice and screen. Check Models and microphone access."},400)
+                except Exception as e:
+                    return self.send_json({"error":"Could not start voice: "
+                        +str(e),"voice_diag":LIVE.diagnostics()},400)
             if action == "local":
                 # Only the native owner bridge may request local shortcuts or live control.
                 selected = profile()

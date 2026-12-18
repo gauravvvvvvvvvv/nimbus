@@ -162,7 +162,6 @@ async function refreshStatus() {
       `agent online · allowed: ${(s.allowed || []).join(", ")}`;
     $("sending-line").classList.remove("hidden");
     $("sending-text").textContent = sendingText();
-    $("remote-status").textContent = "connected to agent";
     if (Array.isArray(s.log) && s.log.length)
       $("task-log").dataset.agentLog = s.log.join("\n");
   } catch {
@@ -170,7 +169,6 @@ async function refreshStatus() {
     setStatus("Waiting for you", "amber");
     $("agent-status").title = "agent offline";
     $("sending-line").classList.add("hidden");
-    $("remote-status").textContent = "not connected";
   }
   $("offline-banner").classList.toggle("hidden", agentOnline);
   return agentOnline;
@@ -501,48 +499,6 @@ async function sendTask(text){
 let logPoll=null;
 async function stopAll(){await endControl();}
 
-// ---- remote console + planner inbox ----------------------------------
-async function plannerPollLoop() {
-  while (pollingPlanner) {
-    try {
-      const m = await api("/muse/next", null, 30000);
-      if (m.type === "planner_request") showPlannerRequest(m);
-    } catch {
-      $("remote-status").textContent = "planner inbox: agent unreachable, retrying";
-      await new Promise((r) => setTimeout(r, 3000));
-    }
-  }
-}
-function showPlannerRequest(m) {
-  plannerId = m.id;
-  $("planner-empty").classList.add("hidden");
-  $("planner-live").classList.remove("hidden");
-  $("planner-text").textContent = m.text || "(no text)";
-  $("planner-system").textContent = m.system || "";
-  if (m.image) {
-    $("live-screen").src = m.image;
-    $("screen-caption").textContent =
-      "Frame from planner request " + m.id + ", " +
-      new Date().toLocaleTimeString();
-  }
-  setCompanion("thinking");
-  toast("Planner request waiting");
-}
-async function submitPlan() {
-  if (!plannerId) { toast("No planner request waiting"); return; }
-  const lines = $("planner-reply").value.trim();
-  if (!lines) { toast("Write at least one command line"); return; }
-  try {
-    await api("/muse/reply", { id: plannerId, lines });
-    logLine("plan sent for " + plannerId);
-    plannerId = null;
-    $("planner-live").classList.add("hidden");
-    $("planner-empty").classList.remove("hidden");
-    $("planner-reply").value = "";
-    setCompanion("working");
-  } catch (e) { toast("Reply failed: " + (e.body?.error || e.message)); }
-}
-
 // ---- provider-agnostic model fetching --------------------------------
 // The key is read from the password field at click time, sent only to the
 // selected provider, and never persisted. In the Tauri shell this fetch
@@ -686,14 +642,12 @@ function bindSettings() {
 
     ["set-stt", "stt"], ["set-stt-lang", "sttLang"],
     ["set-pointer", "pointer"], ["set-exclude", "excludeApps"],
-    ["set-agent-url", "agentUrl"],
   ];
   for (const [id, key] of map) {
     const el = $(id); el.value = settings[key] ?? "";
     el.addEventListener("change", () => {
       settings[key] = el.value; saveSettings();
 
-      if (key === "agentUrl") { $("remote-agent-url").value = el.value; refreshStatus(); }
     });
   }
   const checks = [
@@ -787,6 +741,8 @@ function showConfirm(text, onAnswer, seconds = 30) {
   $("confirm-text").textContent = text + "  (say yes or no)";
   $("confirm-now").textContent = "Allow";
   closeExtras();pill.classList.remove("hidden");sizeBar();
+  // Surface to front + Windows toast even if window was hidden/minimized.
+  shell("attention",{pairing:/Muse|pair/i.test(text)});
   setCompanion("paused");
   let left = Math.max(1, Math.floor(seconds));
   const ring = () => {
@@ -1165,13 +1121,11 @@ function init() {
     settings.privateApp = e.target.value.trim(); saveSettings();
   };
   $("global-stop").onclick = stopAll;
-  $("remote-stop").onclick = stopAll;
   $("clear-log").onclick = () => $("task-log").textContent = "";
   document.querySelectorAll("[data-ink]").forEach((b) =>
     b.onclick = () => drawInk(b.dataset.ink));
   buildCompanionStates();
 
-  $("remote-agent-url").value = settings.agentUrl;
   // Sign in with Muse: code/state from relay-status via muse_agent.
   async function refreshMuseSignIn() {
     try {
@@ -1225,32 +1179,7 @@ function init() {
     try { await navigator.clipboard.writeText(code); toast("Code copied"); }
     catch { toast(code); }
   };
-  $("remote-connect").onclick = async () => {
-    settings.agentUrl = $("remote-agent-url").value.trim();
-    $("set-agent-url").value = settings.agentUrl;
-    saveSettings();
-    // Pairing code is collected for the relay flow; muse_agent.py does
-    // not validate it yet, session approval happens on the laptop.
-    const code = $("muse-login-code")?.textContent.trim();
-    const ok = await refreshStatus();
-    toast(ok ? "Connected" + (code ? " (pairing code noted, agent approval still applies)" : "")
-             : "Agent unreachable");
-  };
-  $("remote-send").onclick = () => sendTask($("remote-task").value,
-    $("remote-mode").value, $("remote-private").value.trim());
-  $("planner-poll").onchange = (e) => {
-    pollingPlanner = e.target.checked;
-    if (pollingPlanner && !tauriInvoke) plannerPollLoop();
-  };
-  $("planner-submit").onclick = submitPlan;
-  document.querySelectorAll("[data-insert]").forEach((b) => {
-    b.onclick = () => {
-      const ta = $("planner-reply");
-      ta.value += (ta.value && !ta.value.endsWith("\n") ? "\n" : "") +
-        b.dataset.insert;
-      ta.focus();
-    };
-  });
+  $("remote-open-models").onclick = openModels;
   $("history-clear").onclick = () => { history = []; saveHistory(); renderHistory(); };
   $("doctor-run").onclick = runDoctor;
 
@@ -1281,6 +1210,25 @@ async function bindMicTest(){
   }catch{}
   $("mic-test").onclick=async()=>{
     const st=$("mic-status");
+    if(tauriInvoke){ // test the real NimbusVoice helper, not WebView mic
+      try{
+        let d=await nativeModel({action:"voice_test"});
+        const show=()=>{st.textContent=
+          "helper: "+(d.helper_path||"NOT FOUND")+
+          " | state: "+d.state+" | recognizer: "+(d.recognizer||"?")+
+          (d.spawn_error?" | spawn: "+d.spawn_error:"")+
+          (d.last_error?" | error: "+d.last_error:"")+
+          " | log: "+d.log_file;};
+        show();
+        const t0=Date.now();
+        const tick=async()=>{ try{d=await nativeModel({action:"voice_diag"});}catch{}
+          $("mic-level").value=Math.min(100,d.level||0); show();
+          if(Date.now()-t0<12000) setTimeout(tick,400);
+          else {$("mic-level").value=0;
+            st.textContent+=" | done: no level = wrong device or Windows mic privacy off for desktop apps.";} };
+        tick(); return;
+      }catch(e){ st.textContent="Voice helper test failed: "+(e.message||e); return; }
+    }
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:
         sel.value?{deviceId:{exact:sel.value}}:true});
