@@ -194,22 +194,30 @@ button:active{transform:scale(.96)}
 .float-card{background:rgba(255,255,255,.9)!important;color:#1c2b3a!important}
 .float-card p{color:rgba(28,43,58,.66)!important}
 
-/* Living orb: the inside moves, not just the outline */
-.orb-live{position:relative;display:block;width:50px;height:50px;border-radius:50%;overflow:hidden;
- background:radial-gradient(circle at 35% 28%,#e3f6ff,#8fd4ff 42%,#4aaafb 72%,#7d7fe8);
- box-shadow:inset 0 -8px 16px rgba(70,60,180,.28),inset 0 6px 12px rgba(255,255,255,.55),0 6px 18px rgba(74,170,251,.35)}
-.orb-live .blob{position:absolute;border-radius:50%;filter:blur(7px);mix-blend-mode:screen;will-change:transform}
-.orb-live .b1{width:34px;height:34px;left:2px;top:8px;background:#ff8f7d;animation:blob1 5.2s ease-in-out infinite}
-.orb-live .b2{width:30px;height:30px;right:0;bottom:2px;background:#b18cff;animation:blob2 6.4s ease-in-out infinite}
-.orb-live .b3{width:24px;height:24px;left:14px;bottom:0;background:#5ee0ff;animation:blob3 4.6s ease-in-out infinite}
-.orb-live .shine{position:absolute;width:18px;height:11px;left:9px;top:6px;border-radius:50%;
- background:rgba(255,255,255,.85);filter:blur(2px);transform:rotate(-18deg);animation:shine 5.2s ease-in-out infinite}
-@keyframes blob1{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(16px,10px) scale(1.25)}66%{transform:translate(6px,20px) scale(.9)}}
-@keyframes blob2{0%,100%{transform:translate(0,0) scale(1.1)}50%{transform:translate(-18px,-14px) scale(.85)}}
-@keyframes blob3{0%,100%{transform:translate(0,0) scale(.9)}50%{transform:translate(10px,-18px) scale(1.3)}}
-@keyframes shine{0%,100%{transform:rotate(-18deg) translate(0,0);opacity:.85}50%{transform:rotate(-8deg) translate(5px,3px);opacity:.55}}
+/* ===== Nimbus redesign: floating orb, orbiting bubble buttons =====
+   No square card. Orb centre, Talk/Settings/Stop orbit it as small
+   clickable bubbles, status/detail/input are separate small bubbles. */
+html,body{background:transparent!important}
+#control{background:none!important;border:none!important;box-shadow:none!important;
+ backdrop-filter:none!important;position:relative;width:260px;margin:0 auto;padding:0 0 8px;overflow:visible}
+#handle{width:auto;height:auto;background:none!important;box-shadow:none!important;border-radius:0;margin:0}
+#cloud-button{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:3;
+ width:72px;height:72px;margin:0;border-radius:50%;background:transparent;border:0;cursor:pointer;padding:0}
+.orb-live{position:relative;display:block;width:64px;height:64px;margin:4px auto;border-radius:50%;overflow:hidden;
+ background:radial-gradient(circle at 35% 28%,#aee6ff,#4db8ff 42%,#1f7fe8 74%,#5b54d6);
+ box-shadow:inset 0 -10px 18px rgba(50,40,160,.35),inset 0 8px 14px rgba(255,255,255,.5),0 8px 22px rgba(31,127,232,.38)}
+.orb-live .blob{position:absolute;border-radius:50%;filter:blur(6px);opacity:.9;will-change:transform}
+.orb-live .b1{width:42px;height:42px;left:2px;top:10px;background:#ff6f5e;animation:blob1 5.2s ease-in-out infinite}
+.orb-live .b2{width:38px;height:38px;right:0;bottom:2px;background:#8b5cf6;animation:blob2 6.4s ease-in-out infinite}
+.orb-live .b3{width:30px;height:30px;left:18px;bottom:0;background:#22c8f5;animation:blob3 4.6s ease-in-out infinite}
+.orb-live .shine{position:absolute;width:22px;height:13px;left:11px;top:8px;border-radius:50%;
+ background:rgba(255,255,255,.9);filter:blur(2px);transform:rotate(-18deg);animation:shine 5.2s ease-in-out infinite}
+@keyframes blob1{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(20px,12px) scale(1.25)}66%{transform:translate(8px,26px) scale(.9)}}
+@keyframes blob2{0%,100%{transform:translate(0,0) scale(1.1)}50%{transform:translate(-22px,-18px) scale(.85)}}
+@keyframes blob3{0%,100%{transform:translate(0,0) scale(.9)}50%{transform:translate(12px,-22px) scale(1.3)}}
+@keyframes shine{0%,100%{transform:rotate(-18deg) translate(0,0);opacity:.9}50%{transform:rotate(-8deg) translate(6px,4px);opacity:.55}}
 #cloud-button.phase-listening .blob{animation-duration:1.5s}
-#cloud-button.phase-listening .orb-live{animation:orb-breathe 1.4s ease-in-out infinite;box-shadow:0 0 0 0 rgba(74,170,251,.45),inset 0 -8px 16px rgba(70,60,180,.28),0 6px 18px rgba(74,170,251,.4)}
+#cloud-button.phase-listening .orb-live{animation:orb-breathe 1.4s ease-in-out infinite}
 #cloud-button.phase-thinking .blob{animation-duration:1.1s}
 #cloud-button.phase-thinking .orb-live{filter:hue-rotate(28deg) saturate(1.25)}
 #cloud-button.phase-working .blob,#cloud-button.phase-acting .blob{animation-duration:.8s}
@@ -221,48 +229,34 @@ button:active{transform:scale(.96)}
 #cloud-button.phase-done .blob{animation-duration:8s}
 #cloud-button.phase-error .orb-live{filter:hue-rotate(-42deg) saturate(1.4);animation:orb-shake .4s ease-in-out 3}
 @keyframes orb-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
-
-/* Floating bubbles, no square card: orb centre, buttons orbit it */
-#control{background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;
- position:relative;width:252px;margin:0 auto;padding:0 0 6px;overflow:visible}
-#cloud-button{position:absolute;left:50%;top:26px;transform:translateX(-50%);z-index:3}
-#orb-actions{position:absolute;left:0;right:0;top:0;height:118px;pointer-events:none;z-index:4}
-#orb-actions button{position:absolute;pointer-events:auto;background:rgba(255,255,255,.92);color:#1d1d1f;
- border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;
- box-shadow:0 4px 14px rgba(30,40,80,.16);cursor:pointer}
-#orb-actions button:hover{background:#fff;animation-play-state:paused}
-#capsule-mic{left:2px;top:58px;animation:orbit-a 7s ease-in-out infinite}
-#capsule-settings{right:0;top:58px;animation:orbit-b 7s ease-in-out infinite}
-#capsule-stop{right:38px;top:102px;animation:orbit-c 7s ease-in-out infinite;color:#c62f3b}
-@keyframes orbit-a{0%,100%{transform:translate(0,0)}25%{transform:translate(7px,-9px)}50%{transform:translate(13px,0)}75%{transform:translate(7px,8px)}}
-@keyframes orbit-b{0%,100%{transform:translate(0,0)}25%{transform:translate(-7px,8px)}50%{transform:translate(-13px,0)}75%{transform:translate(-7px,-9px)}}
-@keyframes orbit-c{0%,100%{transform:translate(0,0)}50%{transform:translate(-10px,-6px)}}
-#orb-status{margin:128px auto 0;width:fit-content;max-width:230px;background:rgba(255,255,255,.92);
- border-radius:999px;padding:5px 14px;font-size:15px;box-shadow:0 4px 14px rgba(30,40,80,.14)}
-#orb-detail{margin:6px auto 0;width:fit-content;max-width:236px;background:rgba(255,255,255,.85);
- border-radius:14px;padding:4px 11px;font-size:12px;box-shadow:0 3px 10px rgba(30,40,80,.10)}
+#orb-actions{position:absolute;left:0;right:0;top:0;height:124px;pointer-events:none;z-index:4}
+#orb-actions button{position:absolute;pointer-events:auto;width:auto;height:auto;
+ background:rgba(255,255,255,.94)!important;color:#1d1d1f!important;border:1px solid rgba(0,0,0,.06);
+ border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;
+ box-shadow:0 4px 14px rgba(30,40,80,.16);cursor:pointer;display:block}
+#orb-actions button:hover{background:#fff!important;animation-play-state:paused}
+#microphone{left:0;top:62px;animation:orbit-a 7s ease-in-out infinite}
+#capsule-settings{right:0;top:62px;animation:orbit-b 7s ease-in-out infinite}
+#end-control{right:10px;top:102px;animation:orbit-c 7s ease-in-out infinite;color:#c62f3b!important}
+@keyframes orbit-a{0%,100%{transform:translate(0,0)}25%{transform:translate(6px,-8px)}50%{transform:translate(11px,0)}75%{transform:translate(6px,7px)}}
+@keyframes orbit-b{0%,100%{transform:translate(0,0)}25%{transform:translate(-6px,7px)}50%{transform:translate(-11px,0)}75%{transform:translate(-6px,-8px)}}
+@keyframes orbit-c{0%,100%{transform:translate(0,0)}50%{transform:translate(-8px,-5px)}}
+#orb-status{margin:140px auto 0;width:fit-content;max-width:230px;background:rgba(255,255,255,.94);
+ border-radius:999px;padding:5px 14px;font-size:15px;font-weight:600;text-align:center;
+ box-shadow:0 4px 14px rgba(30,40,80,.14)}
+#orb-detail{margin:6px auto 0;width:fit-content;max-width:238px;background:rgba(255,255,255,.86);
+ border-radius:14px;padding:4px 11px;font-size:12px;text-align:center;box-shadow:0 3px 10px rgba(30,40,80,.10)}
 #orb-detail:empty{display:none}
-#command-row{margin:8px auto 0;width:238px;background:rgba(255,255,255,.94);border-radius:999px;
- box-shadow:0 4px 14px rgba(30,40,80,.14);padding:3px 6px}
+#capsule{width:244px;height:40px;margin:8px auto 0;padding:0 16px;display:flex;align-items:center;
+ background:rgba(255,255,255,.94)!important;border:1px solid rgba(0,0,0,.06);border-radius:999px;
+ box-shadow:0 4px 14px rgba(30,40,80,.14);color:#1c2b3a}
 #toast{max-width:224px;font-size:12px;padding:7px 13px;border-radius:999px;bottom:8px}
-.orb-live{background:radial-gradient(circle at 35% 28%,#c9efff,#63c2ff 40%,#2f8df6 72%,#6a63e8)}
-
-/* Cards replace the bubbles, never overlap them; no black start */
-html,body{background:transparent!important}
-#control:has(.float-card:not([hidden])) #orb-status,
-#control:has(.float-card:not([hidden])) #orb-detail,
-#control:has(.float-card:not([hidden])) #command-row,
+/* Cards replace the bubbles, never overlap them */
+#control:has(.float-card:not([hidden])) #handle,
+#control:has(.float-card:not([hidden])) #capsule,
 #control:has(.float-card:not([hidden])) #orb-actions{display:none!important}
 #control:has(.float-card:not([hidden])) #cloud-button{position:relative;left:auto;top:auto;transform:none;margin:4px auto 0;display:block}
-.float-card{position:relative;width:240px;margin:10px auto 4px;background:rgba(255,255,255,.96);
+.float-card{position:relative;width:240px;margin:10px auto 4px;background:rgba(255,255,255,.97);
  border:1px solid rgba(0,0,0,.06);border-radius:20px;padding:14px 16px;box-shadow:0 8px 24px rgba(30,40,80,.18)}
 .float-card h2{font-size:16px;margin:0 0 6px}
 .float-card p{font-size:13px;margin:0 0 10px;color:#444}
-
-/* One orb only: handle is just the drag area for status bubbles */
-#handle{width:auto;height:auto;background:none!important;box-shadow:none!important;border-radius:0;margin:0}
-#microphone{left:2px;top:58px;animation:orbit-a 7s ease-in-out infinite}
-#end-control{right:38px;top:102px;animation:orbit-c 7s ease-in-out infinite;color:#c62f3b!important}
-#control:has(.float-card:not([hidden])) #capsule,
-#control:has(.float-card:not([hidden])) #handle{display:none!important}
-#capsule{width:238px;margin:8px auto 0}
