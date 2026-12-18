@@ -260,3 +260,16 @@ html,body{background:transparent!important}
  border:1px solid rgba(0,0,0,.06);border-radius:20px;padding:14px 16px;box-shadow:0 8px 24px rgba(30,40,80,.18)}
 .float-card h2{font-size:16px;margin:0 0 6px}
 .float-card p{font-size:13px;margin:0 0 10px;color:#444}
+/* Icon revolvers, orb dead centre */
+#control{margin-left:auto;margin-right:auto}
+#orb-actions button{width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center}
+#microphone{left:14px;top:52px}
+#capsule-settings{right:14px;top:52px}
+#end-control{right:26px;top:92px}
+/* One orb, one display bar. Nothing else. */
+#capsule,#orb-detail{display:none!important}
+#orb-status{width:206px;max-width:206px;margin-top:118px;padding:8px 14px;font-size:13.5px;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Revolvers appear only when the orb is clicked */
+#orb-actions button{opacity:0;pointer-events:none;scale:.4;transition:opacity .25s ease,scale .3s cubic-bezier(.2,.9,.3,1.4)}
+body.revolvers-open #orb-actions button{opacity:1;pointer-events:auto;scale:1}

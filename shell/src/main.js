@@ -341,7 +341,7 @@ function sizeBar() {
     // Measure the real DOM instead of guessing heights: consent/confirm
     // cards vary with text length and font scaling, and a guessed height
     // clipped the Confirm/Cancel buttons off the bottom of the window.
-    let bottom=Math.ceil($("capsule").getBoundingClientRect().bottom);
+    let bottom=Math.ceil($("orb-status").getBoundingClientRect().bottom);
     for (const id of ["turn-message","quick-menu","live-consent","preview-panel","call-card"]) {
       if (visible(id)) bottom=Math.max(bottom,$(id).getBoundingClientRect().bottom);
     }
@@ -478,8 +478,7 @@ function bindControl(){
   $("consent-yes").onclick=()=>{localStorage.setItem("nimbus.liveConsent","1");beginVoice();};
   $("end-control").onclick=endControl;
   $("cloud-button").onclick=()=>{
-    const opening=!visible("quick-menu");
-    closeExtras();$("quick-menu").hidden=!opening;sizeBar();
+    document.body.classList.toggle("revolvers-open");
   };
   $("screen-state").onclick=()=>{
     const opening=!visible("preview-panel");
