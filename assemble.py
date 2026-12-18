@@ -40,6 +40,6 @@ if not speech:
     raise SystemExit("System.Speech.dll not found: install .NET Framework 4.x / Speech runtime")
 subprocess.run([csc[0],"/nologo","/target:exe",
   "/reference:"+speech[-1],
-  "/out:"+str(root/"agent"/"NimbusVoice.exe"),r"voiceNimbusVoice.cs"],check=True)
+  "/out:"+str(root/"agent"/"NimbusVoice.exe"),str(Path("voice")/"NimbusVoice.cs")],check=True)
 shutil.copy(root/"agent"/"NimbusVoice.exe","shell/src-tauri/agent/NimbusVoice.exe")
 print("NimbusVoice.exe built")
