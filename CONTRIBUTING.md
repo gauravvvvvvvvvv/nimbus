@@ -1,7 +1,7 @@
 # Contributing to Nimbus
 
 Thanks for helping. Nimbus is a Windows voice-control app: a Tauri shell
-(`shell/`), a local Python agent and relay (`agent/`), the
+(`shell/`), a local Python agent (`agent/`), the
 brain (`brain/`), model providers (`providers/`), and a Windows mic
 helper (`voice/`).
 

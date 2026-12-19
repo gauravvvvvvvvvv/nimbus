@@ -1,4 +1,4 @@
-"""Freefall Windows doctor prototype (stdlib only).
+"""Nimbus Windows diagnostics (stdlib only).
 
 Check registry + probes. A probe returns a Result; probes are injectable
 so tests (and the shell UI) can run the whole registry against fakes.
@@ -139,10 +139,6 @@ def probe_models() -> Result:
     return Result(OK, "local models: " + ", ".join(names[:5]))
 
 
-def probe_tailscale() -> Result:
-    exe = shutil.which("tailscale")
-    return Result(OK, "tailscale CLI present") if exe else \
-        Result(WARN, "tailscale not found", "only needed for the private Muse link")
 
 
 def probe_disk() -> Result:
@@ -189,11 +185,6 @@ def default_checks() -> list[Check]:
               _skip("client enumerates monitors, per-monitor DPI v2"), required=False),
         Check("capture", "Screen capture availability", "display",
               _skip("Windows.Graphics.Capture probe runs in the client, frame discarded"),
-              required=False),
-        Check("tailscale", "Tailscale (private Muse link)", "remote",
-              probe_tailscale, required=False),
-        Check("relay", "Relay reachable", "remote",
-              _skip("outbound WSS probe once a relay is paired; nothing inbound"),
               required=False),
         Check("firewall", "Firewall rules", "remote",
               _skip("no inbound rule needed; agent dials out. Private-network allow only"),

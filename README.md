@@ -17,12 +17,9 @@
 
 ## What it does
 
-- **Call Muse** — speak to Muse through the app. Your voice goes over
-  a paired, end-to-end encrypted relay session; Muse replies aloud and
-  can act on your laptop. Command it from your browser or phone.
-- **Any AI** — sign in with Muse (pairing code), ChatGPT, or Claude,
-  use any API key, or run a local model. Keys live in Windows
-  Credential Manager, never in config files.
+- **Any AI** — sign in with ChatGPT or Claude, use an API key, or run a
+  local model. Keys live in Windows Credential Manager, never in config
+  files.
 - **Live voice control** — always-on listening after one consent,
   offline speech recognition fallback (whisper.cpp, downloaded once,
   hash-checked). No audio leaves the machine in local mode.
@@ -31,7 +28,8 @@
   Esc twice stops everything. Password values are never read or sent.
   No telemetry. In-app notifications only.
 - **Minimal UI** — a living colored orb whose inside moves with its
-  state (idle, listening, thinking, running, waiting, done), a small
+  state (idle, listening, thinking, working, speaking, waiting, approval,
+  denial, done, error), a small
   adaptive status text under it, and mic / settings / stop icons on a
   fixed orbit, shown only when you click the orb. Settings are only
   Models, Voice, Safety, Doctor, About.
@@ -39,24 +37,18 @@
 ## Install
 
 Download the latest release, run the installer. First launch: open
-Settings → Models and pick your assistant. For Muse, copy the login
-code into your Muse chat and approve the request in Nimbus.
+Settings → Models and pick your assistant.
 
 ## Architecture
 
 | Path | What |
 | --- | --- |
-| `shell/` | Tauri app: orb UI, settings, call UI |
-| `agent/` | Local agent, relay agent, Muse console, local STT, voice capture |
+| `shell/` | Tauri app: orb UI and settings |
+| `agent/` | Local agent, desktop control, speech recognition, voice capture |
 | `brain/` | Planner brain (providers, safety gate, screen frames) |
 | `providers/` | Model provider registry, sign-in flows, model fetching |
 | `voice/` | Windows mic/TTS helper |
-| `packaging/` | Installer and zero-setup design |
-
-The relay is a Cloudflare Worker + Durable Object with E2E-encrypted
-payloads, scoped expiring session tokens, and pairing approval in-app.
-Any agent that can run a WebSocket client can pair with a code and
-drive Nimbus the way Muse does.
+| `packaging/` | Installer |
 
 ## Development
 
@@ -72,8 +64,7 @@ python assemble.py
 ## Status
 
 Early preview. Windows only. Unsigned builds may trigger SmartScreen.
-Known gaps: signed installer, auto-update, Android app, MCP bridge so
-tool-using AIs like ChatGPT can call Nimbus directly over the relay.
+Known gaps: signed installer and auto-update.
 
 ## Licence
 

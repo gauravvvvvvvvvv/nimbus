@@ -1,10 +1,4 @@
-"""Local offline STT fallback: whisper.cpp small.en (q5_1, 190 MB).
-
-Why not brain parakeet: bundled brain Python is 3.11, brain local-stt
-gates on 3.12/3.13, model 670 MB. whisper.cpp binary+model download
-once on first use (hash-checked) to ~/.freefall/stt, then offline.
-Primary voice path is Call Muse over the relay; this is fallback.
-"""
+"""Offline voice recognition with a verified model download."""
 import hashlib, io, json, os, struct, subprocess, threading, time, urllib.request, wave, zipfile
 from pathlib import Path
 
@@ -84,7 +78,46 @@ def wav_bytes(pcm, rate=RATE):
         w.writeframes(pcm)
     return buf.getvalue()
 
-def transcribe(pcm, rate=RATE, prompt="Open YouTube. Search Google. Open settings. Yes. No. Stop."):
+def gemini_transcribe(pcm, rate, key, model):
+    """Send one utterance to Gemini and return the spoken words."""
+    import base64
+    audio = base64.b64encode(wav_bytes(pcm, rate)).decode("ascii")
+    body = json.dumps({
+        "contents": [{"role": "user", "parts": [
+            {"inline_data": {"mime_type": "audio/wav", "data": audio}},
+            {"text": "This is a computer voice command. Return only the words that were clearly spoken. If there is no clear speech, or the audio is noise, return EMPTY."},
+        ]}],
+        "generationConfig": {"temperature": 0.0, "maxOutputTokens": 256},
+    }).encode()
+    req = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+        data=body,
+        headers={"x-goog-api-key": key, "content-type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    parts = []
+    for cand in data.get("candidates", []):
+        for part in cand.get("content", {}).get("parts", []):
+            if part.get("text") and not part.get("thought"):
+                parts.append(part["text"])
+    return " ".join("".join(parts).split())
+
+
+def transcribe(pcm, rate=RATE, prompt="", key="", model=""):
+    """PCM s16 mono -> text. Local whisper.cpp; Gemini STT is opt-in only."""
+    if key and model and os.environ.get("NIMBUS_STT", "").lower() == "gemini":
+        t0 = time.time()
+        try:
+            text = gemini_transcribe(pcm, rate, key, model)
+            if text:
+                return text, round((time.time() - t0) * 1000)
+        except Exception:
+            pass
+    return whisper_transcribe(pcm, rate, prompt)
+
+
+def whisper_transcribe(pcm, rate=RATE, prompt=""):
     """PCM s16 mono -> text. Raises RuntimeError if not ready/failed."""
     d = stt_dir()
     if not status()["ready"]:
@@ -94,17 +127,20 @@ def transcribe(pcm, rate=RATE, prompt="Open YouTube. Search Google. Open setting
     vals=_st.unpack("<%dh"%(len(pcm)//2),pcm[:len(pcm)//2*2])
     peak=max((abs(v) for v in vals),default=0)
     if 0<peak<12000:
-        gain=min(6.0,12000/peak)
+        gain=min(16.0,12000/peak)
         pcm=_st.pack("<%dh"%len(vals),*[max(-32767,min(32767,int(v*gain))) for v in vals])
     wav = d / f"utt-{os.getpid()}-{threading.get_ident()}.wav"
     wav.write_bytes(wav_bytes(pcm, rate))
     try:
         t0 = time.time()
+        # 50 encoder positions per second plus padding for short commands.
+        context = min(1500, max(192, (len(pcm)*25 + rate-1)//rate + 64))
         r = subprocess.run([str(d / "whisper-cli.exe"), "-m", str(d / MODEL["name"]),
                             "-f", str(wav), "-l", "en", "-nt", "-np",
-                            "-t", str(min(6, os.cpu_count() or 4)),
+                            "-t", str(min(4, os.cpu_count() or 4)),
+                            "-ac", str(context), "-bs", "5", "-bo", "5", "-nf",
                             "--prompt", prompt],
-                           capture_output=True, text=True, timeout=120,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=max(7,len(pcm)/rate),
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode != 0:
             raise RuntimeError("whisper-cli failed: " + (r.stderr or "")[-300:])
@@ -113,35 +149,50 @@ def transcribe(pcm, rate=RATE, prompt="Open YouTube. Search Google. Open setting
         wav.unlink(missing_ok=True)
 
 class Vad:
-    """Energy VAD: feed 20ms s16 frames, get utterances (bytes) out.
-    Adaptive noise floor, 700ms end silence, 300ms min speech, 30s cap."""
+    """20 ms PCM frames. Require sustained speech before animating or decoding."""
     def __init__(self, rate=RATE):
-        self.rate, self.floor, self.buf, self.speech, self.silence = rate, 300.0, bytearray(), 0, 0
-        self.level = 0
+        from collections import deque
+        try:
+            import webrtcvad
+            self.detector=webrtcvad.Vad(2)
+        except ImportError:
+            self.detector=None
+        self.rate=rate
+        self.floor=24.
+        self.level=0
+        self.history=deque(maxlen=10)
+        self.buf=bytearray()
+        self.silence=0
+
     def feed(self, frame):
-        n = len(frame) // 2
-        if not n: return None
-        vals = struct.unpack("<%dh" % n, frame[:n * 2])
-        rms = (sum(v * v for v in vals) / n) ** 0.5
-        self.level = min(100, int(rms / 60))
-        speaking = rms > max(170.0, self.floor * 2.2)
-        if not speaking and not self.speech:
-            self.floor = self.floor * 0.95 + rms * 0.05
-        if speaking:
-            self.speech += n; self.silence = 0; self.buf += frame
-        elif self.speech:
-            self.silence += n; self.buf += frame
-            if self.silence > self.rate * 0.7:
-                return self._flush()
-        if self.speech > self.rate * 30:
-            return self._flush()
+        if len(frame)!=self.rate//25: return None
+        vals=struct.unpack("<%dh" % (len(frame)//2),frame)
+        rms=(sum(x*x for x in vals)/len(vals))**.5
+        self.level=min(100,int(rms/6))
+        voice=self.detector is None or self.detector.is_speech(frame,self.rate)
+        # Reject isolated peaks, even during WebRTC's hangover period.
+        peak=max(abs(x) for x in vals)
+        voiced=voice and rms>max(38,self.floor*1.75) and peak<7.5*rms
+        if not self.buf:
+            if not voice or rms<self.floor*1.6:
+                self.floor=.96*self.floor+.04*min(700,rms)
+            self.history.append((frame,voiced))
+            if not voiced or sum(hit for _,hit in self.history)<5: return None
+            self.buf.extend(b"".join(f for f,_ in self.history))
+            self.history.clear()
+        else:
+            self.buf.extend(frame)
+        self.silence=0 if voiced else self.silence+1
+        if self.silence>=30 or len(self.buf)>=self.rate*60:
+            clip=bytes(self.buf)
+            self.buf.clear()
+            self.silence=0
+            return clip
         return None
-    def _flush(self):
-        utt, speech = bytes(self.buf), self.speech
-        self.buf, self.speech, self.silence = bytearray(), 0, 0
-        return utt if speech > self.rate * 0.3 else None
+
     @property
     def in_speech(self):
-        return self.speech > 0
+        return bool(self.buf) and self.silence<6
+
     def current(self):
         return bytes(self.buf)

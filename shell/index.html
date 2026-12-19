@@ -1,319 +1,61 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nimbus</title>
-<link rel="stylesheet" href="/src/style.css">
-<link rel="stylesheet" href="/src/nimbus.css">
-</head>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Nimbus</title><link rel="stylesheet" href="/src/nimbus.css">
 <body>
-<main id="control" aria-label="Nimbus voice control">
-  <button id="cloud-button" aria-label="Nimbus menu" title="Nimbus menu">
-    <span class="orb-live" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="shine"></i></span>
-    <span id="meter"><i></i><i></i><i></i><i></i><i></i></span>
-  </button>
-  <div id="handle" title="Drag to move">
-    <div id="orb-status">Idle</div>
-    <div id="orb-detail">Ask or talk</div>
-    <div id="mic-indicator" hidden></div>
-  </div>
-  <div id="capsule">
-    <input id="command" type="text" aria-label="Ask or talk" placeholder="Ask or talk" autocomplete="off" spellcheck="false">
-  </div>
-  <div id="orb-actions">
-    <button id="microphone" title="Talk" aria-label="Talk"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-    <button id="capsule-settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
-    <button id="end-control" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg></button>
-  </div>
-  <button id="screen-state" hidden title="Show local screen preview">Screen live</button>
-  <div id="turn-message" hidden role="status"></div>
-  <section class="float-card" id="live-consent" hidden>
-    <h2>Start live control?</h2><p id="live-notice"></p>
-    <p>Allow routine clicks and typing for up to 30 minutes. Sensitive actions still ask. Press Esc twice to end.</p>
-    <div><button id="consent-no">Cancel</button><button id="consent-yes">Start Live</button></div>
-  </section>
-  <section class="float-card" id="quick-menu" hidden>
-    <button id="menu-call">Call Muse</button><button id="menu-model">Models &amp; Muse</button><button id="menu-history">Recent tasks</button>
-    <button id="menu-settings">Settings</button><button id="menu-quit">Quit Nimbus</button>
-  </section>
-  <section class="float-card" id="call-card" hidden>
-    <h2>Call Muse</h2>
-    <div id="call-transcript" aria-live="polite"></div>
-    <p class="fineprint">Speak, pause, I reply and act.</p>
-    <div><button id="call-interrupt">Interrupt</button><button id="call-end">End call</button></div>
-  </section>
-  <section id="preview-panel" class="float-card" hidden><img id="frame-local" alt="Live screen preview on this PC"><button id="hide-preview">Hide preview</button></section>
-</main>
-<div id="app">
-
-  <!-- ============ Popover (mirrors macOS PopoverView, width 360-420) ============ -->
-  <section id="view-popover" class="view active">
-    <header class="pop-header">
-      <span id="companion-mini" class="orb idle" aria-hidden="true"></span>
-      <span class="brand">Nimbus</span>
-      <span class="spacer"></span>
-      <span class="status"><span id="status-dot" class="dot amber"></span><span id="agent-status">Waiting for you</span></span>
-      <button id="open-muse" class="secondary-btn">Models</button>
-      <button id="open-settings" class="icon-btn" aria-label="Settings" title="Settings">Settings</button>
-    </header>
-
-    <div id="offline-banner" class="brain-note hidden" role="status">
-      <span>Nimbus's brain isn't reachable yet. It starts itself; give it a moment, or check Doctor in Settings.</span>
-    </div>
-    <p id="sending-line" class="sending hidden"><span class="dot green"></span><span id="sending-text"></span></p>
-
-    <div class="ask-field">
-      <button id="ptt" class="mic-btn" aria-label="Talk" title="Talk: hold Ctrl+Space">Talk</button>
-      <input id="ask" type="text" placeholder="Ask Nimbus to do anything..." autocomplete="off" aria-label="Ask Nimbus to do anything...">
-      <span class="keycap" id="ptt-hint">^Space</span>
-    </div>
-    <div class="talk-hint">
-      <span>Hold</span><span class="keycap small" id="ptt-keycap">^Space</span><span>to talk from any app</span>
-      <span class="spacer"></span>
-      <span class="instant" title="Instant commands need no model: scroll down, scroll up, press enter, go back">Instant: &ldquo;scroll down&rdquo;</span>
-    </div>
-
-    <div class="live-row" hidden>
-      <span id="live-dot" class="dot grey"></span>
-      <div class="live-text">
-        <div class="live-title">Live</div>
-        <div id="live-state-label" class="live-sub">Talk while it watches and acts</div>
-      </div>
-      <span id="live-session-meta" class="live-meta hidden"><span id="live-timer">00:00</span><span id="live-cost"></span></span>
-      <label class="switch" aria-label="Live mode"><input type="checkbox" id="live-toggle"><span class="track"></span></label>
-    </div>
-    <div id="live-extra" class="hidden">
-      <div id="live-indicators" class="live-chips" aria-live="polite">
-        <span class="live-chip" data-live-chip="listening">Listening</span>
-        <span class="live-chip" data-live-chip="thinking">Thinking</span>
-        <span class="live-chip" data-live-chip="acting">Acting</span>
-        <span class="live-chip" data-live-chip="speaking">Speaking</span>
-        <span class="spacer"></span>
-        <button id="live-interrupt" class="link-btn" disabled>Interrupt</button>
-        <button id="live-stop" class="link-btn danger-text" disabled>Stop Live</button>
-      </div>
-      <label class="check-row"><span>Agent voice</span>
-        <span class="switch small"><input type="checkbox" id="live-speak" checked><span class="track"></span></span></label>
-      <ul id="live-feed" aria-live="polite"></ul>
-      <div class="row"><span class="spacer"></span><button id="live-clear-feed" class="link-btn">Clear</button></div>
-    </div>
-    <p id="live-disclosure" class="fineprint hidden"></p>
-
-    <div class="scope-row">
-      <label class="radio-pill"><input type="radio" name="scope" value="whole" checked> Whole screen</label>
-      <label class="radio-pill"><input type="radio" name="scope" value="private"> Private: one app</label>
-      <span id="scope-badge" class="hidden"></span>
-    </div>
-    <button id="send-task" class="hidden" aria-hidden="true" tabindex="-1">Send</button>
-
-    <div class="divider"></div>
-    <div class="section-head"><span>Now</span></div>
-    <div class="now-card" id="now-card">
-      <div class="now-top">
-        <span id="now-title" class="now-title">Nothing yet</span>
-        <span class="spacer"></span>
-        <span id="now-timer" class="mono muted"></span>
-        <button id="global-stop" class="stop-pill" title="Stop task"><span class="stop-square"></span>Stop</button>
-      </div>
-      <ol id="now-steps" class="steps"></ol>
-      <p id="now-empty" class="muted">Ask for something above, or hold <span class="keycap small">^Space</span> and talk.</p>
-      <details id="task-log-wrap" class="log-details">
-        <summary>Activity log</summary>
-        <pre id="task-log" aria-live="polite"></pre>
-        <button id="clear-log" class="link-btn">Clear</button>
-      </details>
-    </div>
-
-    <div class="divider"></div>
-    <div class="section-head"><span>Recent</span><span class="spacer"></span>
-      <button class="link-btn" data-goto="history">See all</button></div>
-    <p id="history-empty" class="muted recent-empty">Nothing yet. Ask for something above.</p>
-    <ul id="history-list" class="recent-list"></ul>
-
-    <div class="divider"></div>
-    <footer class="pop-footer">
-      <button class="link-btn" data-goto="history">History</button>
-      <button class="link-btn" data-goto="settings">Settings</button>
-      <span class="spacer"></span>
-      <button class="link-btn" id="quit-btn">Quit</button>
-    </footer>
-  </section>
-
-  <!-- ============ History ============ -->
-  <section id="view-history" class="view sheet">
-    <header class="sheet-head">
-      <button class="link-btn" data-goto="popover">&lsaquo; Back to control</button>
-      <span class="sheet-title">History</span><span class="spacer"></span>
-      <button id="history-clear" class="link-btn">Clear</button>
-    </header>
-    <ul id="history-full" class="recent-list full"></ul>
-  </section>
-
-  <!-- ============ Settings: Models Voice Safety Doctor About only ============ -->
-  <section id="view-settings" class="view sheet">
-    <header class="sheet-head">
-      <button class="link-btn" data-goto="popover">&lsaquo; Back to control</button>
-      <span class="sheet-title" id="settings-title">Settings</span><span class="spacer"></span>
-      <span id="settings-saved" class="muted small"></span>
-    </header>
-    <nav class="settings-nav" id="settings-nav" role="tablist" aria-label="Settings panes">
-      <button data-pane="models" class="active">Models</button>
-      <button data-pane="voice">Voice</button>
-      <button data-pane="safety">Safety</button>
-      <button data-pane="doctor">Doctor</button>
-      <button data-pane="about">About</button>
-    </nav>
-
-    
-
-    <div class="pane" data-pane-body="voice">
-      <h3 class="form-head">Call Muse &amp; microphone</h3>
-      <div class="form-card">
-        <label class="field-label" for="mic-device">Input device</label>
-        <select id="mic-device" class="text-field"><option value="">Windows default</option></select>
-        <div class="row wrap"><button id="mic-test" class="secondary-btn">Test microphone</button>
-        <meter id="mic-level" min="0" max="100" value="0" style="flex:1"></meter></div>
-        <p id="stt-status" class="fineprint">Speech model: checking…</p>
-        <p id="mic-status" class="fineprint">If no level moves: Windows Settings &gt; Privacy &gt; Microphone, allow desktop apps, then pick the right input device.</p>
-      </div>
-      <h3 class="form-head">Voice</h3>
-      <div class="form-card">
-        <label class="check-row"><span>Live voice auto-start<span class="row-sub">Starts listening when Nimbus opens, after first consent</span></span>
-          <span class="switch small"><input type="checkbox" id="set-live-auto" checked><span class="track"></span></span></label>
-        <label class="check-row"><span>UI sounds</span>
-          <span class="switch small"><input type="checkbox" id="set-sounds" checked><span class="track"></span></span></label>
-        <label class="field-label" for="set-sound-volume">Sound volume</label>
-        <input id="set-sound-volume" type="range" min="0" max="100" value="50" class="text-field">
-      </div>
-    </div>
-
-    <div class="pane active" data-pane-body="models">
-      <section id="picker">
-        <h2>Choose your assistant</h2>
-        <p id="model-current" class="muted" aria-live="polite">Checking your selection…</p>
-        <div class="choices" role="group" aria-label="Assistant">
-          <button data-source="muse"><strong>Muse</strong><small>Pair from chat</small></button>
-          <button data-source="chatgpt"><strong>ChatGPT</strong><small>Browser sign-in</small></button>
-          <button data-source="more"><strong>Other</strong><small>API key or local</small></button>
-        </div>
-        <div id="picker-muse"><div class="form-card">
-        <p class="fineprint">Copy this code into your Muse chat, then allow the request here. The code works once for 10 minutes.</p>
-        <div id="muse-signin-waiting">
-          <label class="field-label">Login code</label>
-          <div class="row wrap">
-            <span id="muse-login-code" class="login-code">----</span>
-            <button id="muse-copy-code" class="secondary-btn">Copy</button>
-            <span id="muse-code-expiry" class="muted small"></span>
-          </div>
-          <p class="fineprint">Muse receives your screen and tasks over an encrypted connection. Drive always asks first. <span hidden id="muse-code-inline"></span></p>
-        </div>
-        <div id="muse-signin-connected" class="hidden">
-          <p><strong>Connected to Muse</strong></p>
-          <p class="fineprint" id="muse-connected-detail"></p>
-          <button id="muse-revoke" class="secondary-btn">Revoke</button>
-        </div>
-        <div class="row wrap">
-          <button id="muse-connect" class="primary-btn">New code</button>
-          <span id="muse-signin-status" class="muted small">not connected</span>
-        </div>
-      </div>
+<div id="dock">
+<div id="orbit">
+  <button id="cloud-button" aria-label="Nimbus controls" title="Drag to move"><span class="dots" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></button>
+  <button id="mic" title="Microphone"></button>
+  <button id="settings" title="Settings"></button>
+  <button id="stop" title="Stop listening"></button>
 </div>
-        <div id="picker-other" class="form-card hidden">
-          <label for="set-provider">Service</label>
-          <select id="set-provider" class="text-field">
-            <option value="openai">OpenAI API</option><option value="claude">Claude (sign in)</option><option value="anthropic">Anthropic API key</option>
-            <option value="gemini">Google Gemini</option><option value="local">On this PC</option>
-            <option value="custom">Custom server</option><option value="openrouter">OpenRouter</option>
-            <option value="deepseek">DeepSeek</option><option value="demo">Offline demo</option>
-          </select>
-          <div id="server-field"><label for="set-base-url">Server address</label>
-            <input id="set-base-url" class="text-field" autocomplete="off"></div>
-          <div id="claude-field" hidden><label for="claude-code">Claude sign-in code</label>
-            <input id="claude-code" class="text-field" autocomplete="off" placeholder="Paste code from browser">
-            <small>Connect opens Claude sign-in; paste the code it shows, then Connect again.</small></div>
-          <div id="key-field"><label for="set-api-key">API key</label>
-            <input id="set-api-key" class="text-field" type="password" autocomplete="off" placeholder="Paste your key">
-            <small>Saved in Windows Credential Manager.</small></div>
-        </div>
-        <p id="picker-hint"></p>
-        <button class="primary-btn" id="connect-service">Connect</button>
-        <p role="status" id="model-message"></p>
-        <details id="model-advanced" hidden>
-          <summary>Change model</summary>
-          <select aria-label="Model" id="choose-model" class="text-field"></select>
-        </details>
-        <button id="picker-done" class="secondary-btn">Back to tasks</button>
+<div id="status">Starting Nimbus</div>
+<div id="tasks"></div>
+<div id="approval" hidden><span id="question"></span><button id="yes">Allow</button><button id="no">Decline</button></div>
+</div>
+<main hidden>
+  <header><i></i><span>Nimbus</span><button id="history">History</button><button id="back">Back</button></header>
+  <div class="body">
+    <nav></nav>
+    <article>
+      <small id="label">Settings</small>
+      <h1></h1>
+      <section id="Models">
+        <p id="current"></p>
+        <label>Provider<select id="provider"></select></label>
+        <input id="base" placeholder="Server URL ending in /v1" hidden>
+        <input id="key" type="password" placeholder="API key · leave blank to use saved key">
+        <button id="login">Browser sign-in</button>
+        <input id="code" placeholder="Claude sign-in code" hidden>
+        <button id="fetch">Refresh models</button>
+        <label>Screen model<select id="model"></select></label>
+        <button id="save">Connect and use</button>
+        <details hidden><summary>Excluded models</summary><div id="excluded"></div></details>
+        <p>Your task and screen go to the selected provider. Keys stay in Windows Credential Manager.</p>
       </section>
-    </div>
-    <div class="pane" data-pane-body="safety">
-      <h3 class="form-head">Safety</h3>
-      <div class="form-card">
-        <label class="check-row"><span>Ask before sending, deleting, paying or entering a password<span class="row-sub">Off: Nimbus asks only before quitting an app or closing a window or tab.</span></span>
-          <span class="switch small"><input type="checkbox" id="confirm-risky" checked><span class="track"></span></span></label>
-        <div id="confirm-detail">
-          <label class="check-row sub"><span>Sending a message or email</span><span class="switch small"><input type="checkbox" id="confirm-send"><span class="track"></span></span></label>
-          <label class="check-row sub"><span>Deleting</span><span class="switch small"><input type="checkbox" id="confirm-delete"><span class="track"></span></span></label>
-          <label class="check-row sub"><span>Purchases and payments</span><span class="switch small"><input type="checkbox" id="confirm-pay"><span class="track"></span></span></label>
-          <label class="check-row sub"><span>Entering credentials</span><span class="switch small"><input type="checkbox" id="confirm-credentials"><span class="track"></span></span></label>
-        </div>
-        <label class="check-row"><span>Quitting an app or closing a window/tab<span class="row-sub">Always asks. Countdown 30 s; no answer means no.</span></span>
-          <span class="switch small"><input type="checkbox" id="confirm-quit" checked disabled><span class="track"></span></span></label>
-        <p class="fineprint">Start Live grants local control for 30 minutes. Sensitive actions and remote control still require approval.</p>
-      </div>
-    </div>
-
-    
-
-    
-
-    
-
-    <div class="pane" data-pane-body="doctor">
-      <h3 class="form-head">Doctor</h3>
-      <div class="form-card">
-        <div class="row"><p id="doctor-summary" class="muted small grow">Not run yet.</p>
-        <button id="doctor-run" class="primary-btn">Run checks</button></div>
-        <ul id="doctor-list" class="doctor-list"></ul>
-      </div>
-    </div>
-
-    <div class="pane" data-pane-body="about">
-      <div class="about-hero">
-        <img class="logo-img logo-light" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
-        <img class="logo-img logo-dark" src="/src/assets/nimbus-orb.svg" alt="Nimbus">
-        <p class="muted">Nimbus is its own app and design. Talk to your AI, it acts on your PC. Works with Muse, ChatGPT, Claude, API keys and local models.</p>
-        <p class="fineprint">MIT licensed.</p>
-        <p class="fineprint">Esc twice stops everything.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- hidden legacy tabs: view switching targets for main.js -->
-  <nav id="tabs" class="hidden" aria-hidden="true">
-    <button data-view="popover" class="active">Nimbus</button>
-    <button data-view="history">History</button>
-    <button data-view="settings">Settings</button>
-  </nav>
-</div>
-
-<!-- Confirmation pill (mac: white pill, amber countdown ring, Cancel / Now) -->
-<div id="confirm-pill" class="hidden" role="alertdialog" aria-labelledby="confirm-text">
-  <span class="confirm-ring">
-    <svg viewBox="0 0 36 36" width="36" height="36">
-      <circle class="ring-track" cx="18" cy="18" r="15.5"></circle>
-      <circle id="confirm-ring-arc" cx="18" cy="18" r="15.5"></circle>
-    </svg>
-    <span id="confirm-count">30</span>
-  </span>
-  <span class="confirm-main"><span id="confirm-text">Confirm?</span>
-  <span id="confirm-in" class="muted">in 30 s</span></span>
-  <span class="confirm-sep"></span>
-  <button id="confirm-cancel" class="cancel-pill">Cancel</button>
-  <button id="confirm-now" class="now-btn">Allow</button>
-</div>
-
-<div id="toast" class="hidden" role="status"></div>
+      <section id="Voice">
+        <label>Microphone<select id="device"></select></label>
+        <meter id="level" max="100"></meter>
+        <label>Listen on launch<input type="checkbox" id="auto"></label>
+        <label>Interface sounds<input type="checkbox" id="sounds"></label>
+        <label>Volume<input type="range" id="volume"></label>
+        <p>English speech recognition runs locally. Stop turns the microphone off. Click the microphone to listen again.</p>
+      </section>
+      <section id="Safety">
+        <p>Apps and folders open without confirmation. Confirm sensitive actions by voice or button.</p>
+        <label>Send, delete or pay<span>Ask first</span></label>
+        <label>Credentials and closing apps<span>Ask first</span></label>
+        <label>Emergency stop<span>Esc twice</span></label>
+        <button id="forget">Forget remembered approvals</button>
+      </section>
+      <section id="Doctor"><div id="checks"></div><button id="check">Run diagnostics</button></section>
+      <section id="About">
+        <p>Nimbus for Windows · 0.1.0</p>
+        <p>Click the dots for controls. One command runs at a time. Stop turns the microphone off. Esc twice does the same.</p>
+        <button id="quit">Quit Nimbus</button>
+      </section>
+      <section id="History"></section>
+      <p id="notice" role="status"></p>
+    </article>
+  </div>
+</main>
 <script type="module" src="/src/main.js"></script>
-</body>
-</html>
+</body></html>

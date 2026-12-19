@@ -45,7 +45,7 @@ class DoctorTests(unittest.TestCase):
     def test_registry_covers_required_areas(self):
         ids = {c.id for c in doctor.default_checks()}
         for needed in ["brain-port", "client", "mic", "displays", "key-presence",
-                       "credential-manager", "tailscale", "relay", "firewall",
+                       "credential-manager", "firewall",
                        "local-stt", "signature", "update"]:
             self.assertIn(needed, ids)
 

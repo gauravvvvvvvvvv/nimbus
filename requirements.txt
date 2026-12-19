@@ -33,3 +33,4 @@ typing_extensions==4.16.0
 typing_inspection==0.4.5
 uvicorn==0.57.0
 websockets==15.0.1
+webrtcvad-wheels==2.0.14

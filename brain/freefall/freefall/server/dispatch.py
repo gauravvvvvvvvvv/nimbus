@@ -391,9 +391,19 @@ def _cmd_serial(cmd_id) -> int:
 
 def recoverable(error, mode):
     """The planner hint for a client refusal it may recover from, else None."""
-    if not isinstance(error, str) or mode not in ("background", "dry-run"):
+    if not isinstance(error, str):
         return None
-    return RECOVERY_HINTS.get(error.split(":")[0].strip())
+    key = error.split(":")[0].strip()
+    low = error.casefold()
+    # The Windows client reports a missing app in plain words, not as open_not_found.
+    if "could not locate" in low or "no app or folder" in low or "application or folder unavailable" in low:
+        key = "open_not_found"
+    # A missing app posted nothing, so Drive may try the browser instead.
+    if mode == "drive" and key == "open_not_found":
+        return RECOVERY_HINTS[key]
+    if mode not in ("background", "dry-run"):
+        return None
+    return RECOVERY_HINTS.get(key)
 
 
 def client_to_session(at, frame):

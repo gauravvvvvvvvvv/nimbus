@@ -1,0 +1,59 @@
+diff --git a/clients/core/src/session.rs b/clients/core/src/session.rs
+index d70346a..bdef935 100644
+--- a/clients/core/src/session.rs
++++ b/clients/core/src/session.rs
+@@ -895,7 +895,16 @@ impl<T: Transport> Client<T> {
+         if self.cfg.mode == Mode::DryRun {
+             return Ok(json!({ "via": "dry-run", "planned": ["open"] }));
+         }
+-        Err("bad_command: this client cannot open apps or folders yet".into())
++        if let Ok(nonce)=std::env::var("FREEFALL_PILL_NONCE") {
++            use std::io::Write;
++            println!("{}open {}",nonce,json!(name));
++            let _=std::io::stdout().flush();
++            let mut answer=String::new();
++            if std::io::stdin().read_line(&mut answer).is_ok() && answer.trim()=="yes" {
++                return Ok(json!({"via":"windows-shell","opened":name}));
++            }
++        }
++        Err("Could not locate this installed application or folder".into())
+     }
+ 
+     fn run_element(&mut self, c: &WireCommand, line: &Line) -> Result<Value, String> {
+@@ -986,7 +995,7 @@ impl<T: Transport> Client<T> {
+         {
+             self.clear_drawings(true)?;
+         }
+-        let interrupts = !matches!(self.cfg.mode, Mode::Background | Mode::Guide);
++        let interrupts = std::env::var_os("FREEFALL_PILL_NONCE").is_none() && !matches!(self.cfg.mode, Mode::Background | Mode::Guide);
+         let busy = interrupts && (!self.queue.is_empty() || !self.b.input.held().is_empty());
+         let d = self.arbiter.observe(e, busy);
+         let scope = match d {
+diff --git a/clients/windows/src/win/input.rs b/clients/windows/src/win/input.rs
+index 173be88..1bc5db7 100644
+--- a/clients/windows/src/win/input.rs
++++ b/clients/windows/src/win/input.rs
+@@ -244,6 +244,23 @@ impl WinInput {
+                 owned_by(front, target),
+             )?;
+         }
++        if let Ok(nonce)=std::env::var("FREEFALL_PILL_NONCE") {
++            use std::io::Write;
++            let point=events.iter().rev().find_map(|e|match e {
++                PlannedEvent::MouseMove{x,y}=>Some((*x as i32,*y as i32)), _=>None
++            });
++            if let Some((x,y))=point {
++                let at=POINT{x,y};
++                let before=unsafe { WindowFromPoint(at) };
++                println!("{nonce}cursor {x} {y}");
++                let _=std::io::stdout().flush();
++                let mut ack=String::new();
++                std::io::stdin().read_line(&mut ack).map_err(|e|e.to_string())?;
++                if ack.trim()!="yes" || before!=unsafe{WindowFromPoint(at)} {
++                    return Err("Target changed before input; refresh the screen".into());
++                }
++            }
++        }
+         let (screen, front_layout) = screen_and_layout();
+         let layout = self.held_layout.for_batch(front_layout);
+         // Checked again before each typed character after the first (#939

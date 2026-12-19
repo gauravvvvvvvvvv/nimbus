@@ -16,50 +16,64 @@ try:
 except ImportError:
     stt_local=None
 
-# Fixed HTTPS origins and fixed Windows application paths only.
-SITES = {"youtube":"https://www.youtube.com/", "google":"https://www.google.com/",
-         "gmail":"https://mail.google.com/", "wikipedia":"https://www.wikipedia.org/",
-         "github":"https://github.com/", "browser":"https://www.google.com/"}
-APPS = {"calculator":"System32/calc.exe","notepad":"System32/notepad.exe",
-        "file explorer":"explorer.exe","paint":"System32/mspaint.exe"}
+def audio_inputs():
+    """Enumerate WinMM inputs without opening a recording stream."""
+    import ctypes as ct
+    winmm = ct.WinDLL("winmm")
+    class Caps(ct.Structure):
+        _fields_ = [("mid",ct.c_ushort),("pid",ct.c_ushort),("version",ct.c_uint),
+                    ("name",ct.c_wchar*32),("formats",ct.c_uint),
+                    ("channels",ct.c_ushort),("reserved",ct.c_ushort)]
+    result = []
+    for index in range(winmm.waveInGetNumDevs()):
+        caps = Caps()
+        if winmm.waveInGetDevCapsW(ct.c_size_t(index),ct.byref(caps),ct.sizeof(caps)) == 0:
+            result.append({"id":index,"name":caps.name})
+    return result
 
-def shortcut(text):
-    text = " ".join(text.strip().split()).rstrip(".!?")
-    text = re.sub(r"^please +","",text,flags=re.I)
-    match = re.fullmatch(r"(?:open|start|launch|fire up|go to) (?:my |the |default )?([a-z ]+?)(?:\.com)?",text,re.I)
+def mic_env(device):
+    env=os.environ.copy()
+    if device and not str(device).isdigit() and not re.fullmatch(r"[a-f0-9]{64}",str(device)):
+        choices=[str(d["id"]) for d in audio_inputs() if d["name"]==device]
+        if len(choices)!=1:raise ValueError("Input unavailable. Choose a connected microphone in Voice.")
+        device=choices[0]
+    if re.fullmatch(r"[0-9]{1,4}",str(device)):
+        env["NIMBUS_MIC_DEVICE"]=str(device)
+    elif device is not None:
+        env.pop("NIMBUS_MIC_DEVICE",None)
+    return env
+
+def edit_draft(current,spoken):
+    """Only edit text dictated since the most recent start command."""
+    words=" ".join(spoken.split())
+    command=words.rstrip(".!?")
+    match=re.fullmatch(r"(?:remove|delete|erase)(?: the)? last(?: (\d+|one|two|three|four|five|six|seven|eight|nine|ten))? words?",command,re.I)
     if match:
-        name = match[1].lower().replace("you tube","youtube")
-        if name in SITES:
-            return ("url",SITES[name],name.title())
-        if name in APPS:
-            return ("app",str(Path(os.environ["SystemRoot"])/APPS[name]),name.title())
-        if name=="settings":
-            return ("url","ms-settings:","Settings")
-    match = re.fullmatch(r"(?:(?:open|go to|launch) )?(you ?tube|google)(?:\.com)?(?:,? (?:and |then )?(?:search|look up|find)(?: for)?) (.+)", text, re.I)
-    if not match:
-        match = re.fullmatch(r"(?:search|look up|find)(?: for)? (.+) on (you ?tube|google)",text,re.I)
-        if match:
-            query,site = match.groups()
-        elif re.fullmatch(r"google (.+)",text,re.I):
-            site,query="google",text[7:]
-        else:
-            return None
-    else:
-        site,query=match.groups()
-    if not query.strip() or len(query)>500 or re.search(r"\b(?:and then|then|and (?:play|send|click|open|buy|delete|close|download))\b",query,re.I):
-        return None
-    if site.lower()=="google":
-        return ("url",SITES["google"]+"search?"+urlencode({"q":query}),"Google search")
-    return ("url",SITES["youtube"]+"results?"+urlencode({"search_query":query}),"YouTube search")
-
-
-def launch(item):
-    kind, target, title = item
-    if kind=="url":
-        os.startfile(target)
-    else:
-        subprocess.Popen([target])
-    return {"ok":True,"instant":True,"note":title+" · opened by Windows"}
+        amount=(match[1] or "1").lower()
+        n=int(amount) if amount.isdigit() else "zero one two three four five six seven eight nine ten".split().index(amount)
+        spans=list(re.finditer(r"\S+",current))
+        if not 0<n<=len(spans): return None
+        return current[:spans[-n].start()].rstrip()
+    match=re.fullmatch(r"(?:replace|change) (.+?) (?:with|to) (.+)",command,re.I)
+    remove=re.fullmatch(r"(?:remove|delete|erase) (?:the words? )?(.+)",command,re.I)
+    if match or remove:
+        old=(match or remove)[1].strip('"“”')
+        hits=list(re.finditer(r"(?<!\w)"+re.escape(old)+r"(?!\w)",current,re.I))
+        if not hits:return None
+        hit=hits[-1]
+        return re.sub(r" +([,.!?])",r"\1",re.sub(" +"," ",current[:hit.start()]+(match[2] if match else "")+current[hit.end():]).strip(" "))
+    if re.fullmatch(r"(?:send|submit)(?: it| the email| this)?",command,re.I):return None
+    if re.fullmatch(r"(?:new|next) (?:line|paragraph)",command,re.I):
+        return current.rstrip()+("\n\n" if "paragraph" in command.lower() else "\n")
+    bullet=re.fullmatch(r"(?:new )?bullet(?: point)?[, :] *(.*)",words,re.I)
+    if bullet:
+        return (current.rstrip()+"\n" if current else "")+"• "+bullet[1].strip()
+    punctuation={"comma":",","period":".","full stop":".","question mark":"?","exclamation mark":"!","colon":":"}
+    if command.lower() in punctuation:
+        return current.rstrip(".,!?: ")+punctuation[command.lower()]
+    words=re.sub(r"\s*\b(new paragraph|new line)\b[,.:]?\s*",lambda m:"\n\n" if "paragraph" in m[1].lower() else "\n",words,flags=re.I)
+    sep="" if not current or current.endswith(("\n"," ")) or words.startswith("\n") else " "
+    return current+sep+words
 
 
 class Live:
@@ -81,11 +95,15 @@ class Live:
                    "searched":[]}
         self.brain={}
         self.frames=0
-        self.mode="local"  # call = utterances to Muse via relay
+        self.mode="local" 
         self.call_state="idle"  # listening|thinking|speaking
-        self.voice_outbox=deque(maxlen=4)
-        self._partial_busy=False
-        self._speak_proc=None
+        self.speech=False
+        self.peak=0
+        self.input_device=""
+        self.on_stop=None
+        self.turn=0
+        self.speech_key=("", "")
+        self.speech_prompt=""
 
     def spawn(self,name,args,env=None):
         proc=subprocess.Popen(args,stdout=subprocess.PIPE if name!="brain" else subprocess.DEVNULL,
@@ -97,12 +115,15 @@ class Live:
 
     def stop(self,error=""):
         with self.guard:
+            self.turn+=1
             self.token=""
             self.error=error
             self.ready=False
+            self.speech=False
             self.frame=None
             self.frames=0
             self.events.clear()
+            self.call_state="idle"
             self.level=0
             self.partial=""
             self.brain={}
@@ -111,11 +132,11 @@ class Live:
                     proc.terminate()
             self.children.clear()
 
-    def start(self,profile,target,env,mode=None):
+    def start(self,profile,target,env,mode=None,device=None,voice=None):
         with self.guard:
             self.stop()
             self.provider=profile.copy()
-            self.mode=mode or ("call" if profile.get("provider")=="muse" else "local")
+            self.mode="local"
             self.call_state="listening"
             if stt_local: stt_local.ensure_async(self._voice_log)
             self.target=target or ""
@@ -123,18 +144,8 @@ class Live:
             self.expires=time.monotonic()+1800
             self.last=time.monotonic()
             try:
+                self.input_device=device
                 self.microphone()
-                screen=self.spawn("screen",[self.folder/"nimbus-screen.exe"]+([target] if target else []))
-                threading.Thread(target=self.capture,args=(screen,),daemon=True).start()
-                # Keep an authenticated, loopback-only brain warm between turns.
-                with socket.socket() as sock:
-                    sock.bind(("127.0.0.1",0))
-                    port=sock.getsockname()[1]
-                self.brain={"FREEFALL_OWNER_TOKEN":secrets.token_hex(32),
-                            "FREEFALL_OWNER_BRAIN":f"ws://127.0.0.1:{port}/v1/session"}
-                self.spawn("brain",[sys.executable,"-I","-B","-m","freefall.cli","serve",
-                    "--host","127.0.0.1","--port",str(port),"--only-named-hosted"],
-                    {**os.environ,**env,**self.brain,"FREEFALL_EXIT_WITH_APP":"1"})
                 threading.Thread(target=self.watch,args=(self.token,),daemon=True).start()
                 return {"token":self.token}
             except Exception:
@@ -146,7 +157,7 @@ class Live:
             time.sleep(.5)
             with self.guard:
                 if self.token!=token: return
-                if time.monotonic()>self.expires or time.monotonic()-self.last>8:
+                if time.monotonic()-self.last>120:
                     self.stop("Session ended")
                     return
 
@@ -167,7 +178,10 @@ class Live:
     def diagnostics(self):
         cands=self.helper_candidates()
         found=next((c for c in cands if Path(c).exists()),"")
-        return {**self.diag,"helper_path":found or self.diag["helper_path"],
+        peak=self.peak
+        self.peak=0
+        return {**self.diag,"device_name":self.input_device or "Windows default","peak":peak,
+                "helper_path":found or self.diag["helper_path"],
                 "helper_exists":bool(found),"searched":cands,
                 "listening":self.ready,"level":self.level,
                 "log_file":str(Path.home()/".freefall"/"logs"/"voice.log"),
@@ -191,11 +205,14 @@ class Live:
             self._voice_log(self.diag["spawn_error"])
             raise RuntimeError(self.diag["spawn_error"]+
                 ". Rebuild with assemble.py.")
-        self.diag.update(helper_path=str(exe),spawn_error="",state="spawning")
-        device=os.environ.get("NIMBUS_MIC_DEVICE","")
-        if stt_local and os.environ.get("NIMBUS_STT","whisper")!="system":
+        self.peak=0; self.ready=False; self.level=0; self.speech=False
+        self.diag.update(helper_path=str(exe),spawn_error="",last_error="",state="spawning")
+        env=mic_env(getattr(self,"input_device",None))
+        device=env.get("NIMBUS_MIC_DEVICE","")
+        if stt_local and stt_local.status()["ready"] and os.environ.get("NIMBUS_STT","whisper")!="system":
             try:
-                proc=self.spawn("mic",[str(exe),"--pcm"])
+                proc=self.spawn("mic",[str(exe),"--pcm"],env=env)
+
                 self._voice_log(f"spawned pcm {exe} pid={proc.pid} mode={self.mode}")
                 threading.Thread(target=self.listen_pcm,args=(proc,),daemon=True).start()
                 threading.Thread(target=self._stderr,args=(proc,),daemon=True).start()
@@ -203,7 +220,7 @@ class Live:
             except OSError as e:
                 self._voice_log("pcm spawn failed, dictation fallback: "+repr(e))
         try:
-            proc=self.spawn("mic",[str(exe)]+([device] if device else []))
+            proc=self.spawn("mic",[str(exe)]+([device] if device else []),env=env)
         except OSError as e:
             self.diag.update(state="spawn_failed",spawn_error=repr(e))
             self._voice_log("spawn failed: "+repr(e)); raise
@@ -214,7 +231,7 @@ class Live:
     def _stderr(self,proc):
         for raw in proc.stderr:
             line=raw.decode("utf8","replace").strip()
-            if line:
+            if line and not line.startswith("level "):
                 self._voice_log("stderr: "+line)
                 with self.guard: self.diag["last_error"]=line
 
@@ -222,8 +239,9 @@ class Live:
         for raw in proc.stdout:
             line=raw.decode("utf8","replace").strip()
             if line and not line.startswith("level "):
-                self._voice_log("helper: "+line)
+                self._voice_log("helper: "+line.split(" ")[0])
             kind,_,value=line.partition(" ")
+            if kind=="command" and self._stop_phrase(value,proc): continue
             with self.guard:
                 if kind=="state":
                     self.diag["recognizer"]=value; self.diag["state"]="ready"
@@ -251,107 +269,86 @@ class Live:
             utt=vad.feed(frame)
             with self.guard:
                 if self.children.get("mic") is not proc: return
-                self.ready=True; self.level=vad.level
+                self.peak=max(self.peak,vad.level)
+                self.ready=True; self.level=vad.level; self.speech=vad.in_speech
                 self.diag["level_at"]=time.time()
-                self.diag["recognizer"]="call-muse" if self.mode=="call" else "whisper.cpp"
+                self.diag["recognizer"]="whisper.cpp"
                 self.diag["state"]="ready"
-            if vad.in_speech and self.mode=="local" and not self._partial_busy \
-                    and len(vad.current())>16000*2:
-                self._partial_busy=True
-                threading.Thread(target=self._partial,args=(vad.current(),),daemon=True).start()
-            if utt:
-                threading.Thread(target=self._utterance,args=(utt,),daemon=True).start()
+            if utt and self.token:
+                threading.Thread(target=self._decode,args=(proc,utt),daemon=True).start()
         with self.guard:
-            if self.children.get("mic") is proc: self.stop("Microphone stopped")
+            if self.children.get("mic") is proc:
+                error=self.diag.get("last_error","")
+                self.stop(error if error.startswith("error ") else "Microphone stopped")
 
-    def _partial(self,pcm):
-        try:
-            text,_=stt_local.transcribe(pcm)
-            with self.guard: self.partial=text
-        except Exception as e:
-            self._voice_log("partial stt: "+repr(e))
-        finally: self._partial_busy=False
-
-    def _utterance(self,pcm):
-        # Barge-in: user speaking stops Muse TTS immediately.
-        if self._speak_proc and self._speak_proc.poll() is None:
-            self._speak_proc.terminate(); self._voice_log("barge-in: TTS stopped")
-        secs=len(pcm)/32000
-        if self.mode=="call":
-            # Local commands never wait for the relay.
-            try:
-                text,_ms=stt_local.transcribe(pcm)
-                low=(text or "").lower()
-                if text and (("setting" in low and len(low.split())<=5)
-                        or low.strip(" .!?") in ("stop","open history","history")):
-                    with self.guard:
-                        self.partial=""; self.events.append(["command",text])
-                    self._voice_log(f"local command: {text!r}")
-                    return
-            except Exception as e:
-                self._voice_log("local command check: "+repr(e))
-            item={"type":"voice_utterance","id":secrets.token_hex(8),
-                  "format":"wav","rate":16000,"duration_ms":int(secs*1000),
-                  "audio_b64":base64.b64encode(stt_local.wav_bytes(pcm)).decode()}
-            with self.guard:
-                self.voice_outbox.append(item); self.call_state="thinking"
-                self.partial=""; self.events.append(["heard","(sent to Muse)"])
-            self._voice_log(f"utterance {secs:.1f}s -> Muse via relay")
-            return
-        try:
-            text,ms=stt_local.transcribe(pcm)
-            self._voice_log(f"whisper {secs:.1f}s in {ms}ms: {text!r}")
-            with self.guard:
-                self.partial=""
-                if text: self.events.append(["command",text])
-                else: self.events.append(["unclear","(heard nothing clear)"])
-        except Exception as e:
-            self._voice_log("whisper failed: "+repr(e))
-            with self.guard:
-                self.events.append(["unclear","Speech model not ready: "+
-                    str(stt_local.status().get("status",""))])
-
-    def voice_next(self):
+    def cancel_task(self):
         with self.guard:
-            return self.voice_outbox.popleft() if self.voice_outbox else None
+            self.turn+=1
 
-    def voice_reply(self,text):
+            self.events.clear()
+            self.partial=""
+            self.call_state="listening"
+            self.events.append(["task_cancelled",""])
+
+    def mute_mic(self):
         with self.guard:
-            self.call_state="speaking"
-            self.events.append(["muse",text])
-        self._voice_log("muse reply: "+text[:200])
-        exe=next((c for c in self.helper_candidates() if Path(c).exists()),None)
-        if exe and text:
-            def speak():
-                try:
-                    self._speak_proc=subprocess.Popen([exe,"--speak",text[:600]],
-                        creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-                    self._speak_proc.wait(timeout=60)
-                except Exception as e: self._voice_log("tts: "+repr(e))
-                with self.guard: self.call_state="listening"
-            threading.Thread(target=speak,daemon=True).start()
+            if not self.token:return
+            self.turn+=1
+            quick=self.children.pop("quick",None)
+            if quick and quick.poll() is None:quick.terminate()
+            proc=self.children.pop("mic",None)
+            if proc and proc.poll() is None:proc.terminate()
+            self.ready=False
+            self.speech=False
+            self.peak=0
+            self.level=0
+            self.partial=""
+            self.events.clear()
+            self.call_state="idle"
+            self.diag["state"]="muted"
+
+    def _stop_phrase(self,text,proc):
+        words=" ".join(re.findall(r"[a-z]+",text.lower()))
+        if not re.fullmatch(r"(?:(?:hey|nimbus|please) )*(?:stop(?: listening| now| everything| the task)?|cancel(?: task)?|mute|end session|shut up)(?: please| now| stop)*",words):
+            return False
+        if self.on_stop:
+            self.on_stop(proc, keep_listening=False)
         else:
-            with self.guard: self.call_state="listening"
-        return {"ok":True}
+            self.mute_mic()
+        return True
 
-    def capture(self,proc):
-        while True:
-            size=int.from_bytes(proc.stdout.read(4),"little")
-            if not 0<size<=16*1024*1024: break
-            frame=proc.stdout.read(size)
-            if len(frame)!=size: break
-            with self.guard:
-                if self.children.get("screen") is not proc: return
-                self.frames+=1
-                self.frame=frame
+    def _decode(self,proc,pcm):
         with self.guard:
-            if self.children.get("screen") is proc:
-                self.stop("Screen capture stopped. Check your display or private app.")
+            if self.children.get("mic") is not proc or not self.token:return
+            turn=self.turn
+        try:
+            key, model = getattr(self, "speech_key", ("", ""))
+            text,ms=stt_local.transcribe(pcm, prompt=getattr(self, "speech_prompt", ""), key=key, model=model)
+            self._voice_log(f"recognition {ms}ms")
+            if text:
+                self._voice_log("heard: " + text[:160])
+            if not text or re.fullmatch(r"(?:\[.*?\]|\(.*?\)|[.?!\s]+)",text):return
+            if not re.search(r"[A-Za-z]",text) or "-->" in text or text.strip(" .!").upper()=="EMPTY":return
+            noise=re.sub(r"(?i)\([^)]*\)|\[[^\]]*\]"," ",text).strip(" .!")
+            if re.fullmatch(r"(?i)(?:applause|laughter|music|cheering|blank audio|inaudible|crunching|splashing|humming|whispering)s?",noise):return
+            if len(pcm)<6400:return
+            import array
+            samples=array.array("h")
+            samples.frombytes(pcm[:len(pcm)//2*2])
+            if max((abs(v) for v in samples), default=0)<120:return
+            if turn!=self.turn or self._stop_phrase(text,proc):return
+            with self.guard:
+                if self.children.get("mic") is proc and self.turn==turn:
+                    self.events.append(["command",text])
+        except Exception as exc:
+            self._voice_log("Speech failed "+str(exc))
+            with self.guard:
+                if self.children.get("mic") is proc:self.events.append(["error","Speech unavailable"])
 
     def note(self,line):
         self._voice_log(line)
 
-    def voice_test(self):
+    def voice_test(self,device=None):
         """Settings test: spawn ONLY the mic helper (no screen/brain),
         report helper path/state/level/last error. Auto-stops in 15s."""
         with self.guard:
@@ -361,16 +358,37 @@ class Live:
                 return {**self.diagnostics(),"note":"Live already running"}
             proc=self.children.get("mic")
             if not proc or proc.poll() is not None:
+                self.input_device=device
                 self.microphone()
-                threading.Timer(15,self._test_stop).start()
+                threading.Timer(12,self._test_stop,args=(self.children.get("mic"),)).start()
             return self.diagnostics()
 
-    def _test_stop(self):
+    def _test_stop(self,expected=None):
         with self.guard:
-            if self.token: return
+            if self.token or (expected is not None and self.children.get("mic") is not expected): return
             proc=self.children.pop("mic",None)
             if proc and proc.poll() is None: proc.terminate()
             self.ready=False; self.level=0; self.diag["state"]="idle"
+
+    def select_input(self,device):
+        mic_env(device)
+        with self.guard:
+            old=self.input_device
+            if "mic" not in self.children or not self.token:
+                self.input_device=device
+                return False
+            self.turn+=1
+            self.events.clear()
+            for name in ("mic","quick"):
+                proc=self.children.pop(name,None)
+                if proc and proc.poll() is None:proc.terminate()
+            self.input_device=device
+            try:self.microphone()
+            except Exception:
+                self.input_device=old
+                self.microphone()
+                raise
+            return True
 
     def valid(self,m,selected):
         with self.guard:
@@ -382,31 +400,23 @@ class Live:
             if not self.token or m.get("session")!=self.token:
                 return {"ended":True,"reason":self.error or "Session ended"}
             self.last=time.monotonic()
-            if m.get("action")=="mute":
+            if m.get("action")=="mute" and m.get("muted")!=("mic" not in self.children):
+                self.turn+=1
+                quick=self.children.pop("quick",None)
+                if quick and quick.poll() is None:quick.terminate()
                 proc=self.children.pop("mic",None)
                 if proc:
                     proc.terminate()
-                    self.ready=False
+                    self.ready=False;self.speech=False;self.peak=0;self.diag["state"]="muted"
                     self.level=0
                     self.partial=""
                     self.events.clear()
                 else: self.microphone()
             preview=base64.b64encode(self.frame).decode() if self.frame and m.get("preview") else ""
-            result={"listening":self.ready,"muted":"mic" not in self.children,"level":self.level,
-                "voice_diag":self.diagnostics(),
+
+            result={"speech":self.speech,"listening":self.ready,"muted":"mic" not in self.children,"level":self.level,
                 "frames":self.frames,"preview":preview,"partial":self.partial,"events":list(self.events),
                 "mode":self.mode,"call_state":self.call_state}
             self.events.clear()
             return result
-
-    def warm(self):
-        with self.guard:
-            proc=self.children.get("brain")
-            if not proc or proc.poll() is not None: return {}
-            port=int(self.brain["FREEFALL_OWNER_BRAIN"].split(":")[-1].split("/")[0])
-            try:
-                with socket.create_connection(("127.0.0.1",port),timeout=.1):
-                    return self.brain.copy()
-            except OSError:
-                return {}
 

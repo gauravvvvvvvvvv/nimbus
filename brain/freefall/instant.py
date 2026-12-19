@@ -286,7 +286,7 @@ def match(
             or not _OPEN_NAME.match(name)
             or _ARTICLE.match(name)
             or _TASKY.search(name)
-            or name.lower() in {"tab", "window", "it", "this", "that", "up", "a new tab", "new tab"}
+            or name.lower() in {"settings", "preferences", "tab", "window", "it", "this", "that", "up", "a new tab", "new tab"}
         ):
             return None
         return Intent("open", text=name)

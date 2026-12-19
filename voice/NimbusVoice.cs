@@ -7,7 +7,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Speech.Recognition;
-using System.Speech.Synthesis;
+
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -44,6 +44,7 @@ class NimbusVoice {
       (last == null ? "" : last.Message) + ")");
   }
 
+  [DllImport("winmm.dll")] static extern uint waveInGetNumDevs();
   [DllImport("winmm.dll")] static extern int waveInOpen(out IntPtr h, uint dev, ref WaveFormat fmt, IntPtr cb, IntPtr inst, uint flags);
   [DllImport("winmm.dll")] static extern int waveInPrepareHeader(IntPtr h, ref WaveHdr hdr, int size);
   [DllImport("winmm.dll")] static extern int waveInAddBuffer(IntPtr h, ref WaveHdr hdr, int size);
@@ -57,28 +58,42 @@ class NimbusVoice {
   struct WaveHdr { public IntPtr data; public int len, recorded; public IntPtr user;
     public int flags, loops; public IntPtr next, reserved; }
 
+  static void CheckWave(int code, string operation) {
+    if (code != 0) throw new InvalidOperationException(operation+" failed (WinMM "+code+")");
+  }
+
   static int PcmMain() {
     var fmt = new WaveFormat { tag=1, channels=1, rate=16000, avgBytes=32000,
       blockAlign=2, bits=16, extra=0 };
     IntPtr h;
-    int rc = waveInOpen(out h, 0xFFFFFFFF, ref fmt, IntPtr.Zero, IntPtr.Zero, 0);
+    uint dev = 0xFFFFFFFF;
+    string devArg = Environment.GetEnvironmentVariable("NIMBUS_MIC_DEVICE");
+    uint parsed; if (!string.IsNullOrEmpty(devArg) && uint.TryParse(devArg, out parsed)) dev = parsed;
+    Console.Error.WriteLine("devices " + waveInGetNumDevs() + " using " + dev);
+    int rc = waveInOpen(out h, dev, ref fmt, IntPtr.Zero, IntPtr.Zero, 0);
     if (rc != 0) { Console.Error.WriteLine(
       "error Microphone unavailable (waveIn " + rc + "). Check Windows" +
       " Settings > Privacy > Microphone, allow desktop apps."); return 2; }
     const int N = 4, SZ = 640; // 20ms frames
     var hdrs = new WaveHdr[N]; var bufs = new IntPtr[N];
+    // WinMM retains these addresses after the calls return.
+    var pin = GCHandle.Alloc(hdrs, GCHandleType.Pinned);
+    try {
     for (int i=0;i<N;i++){ bufs[i]=Marshal.AllocHGlobal(SZ);
       hdrs[i]=new WaveHdr{data=bufs[i],len=SZ};
-      waveInPrepareHeader(h, ref hdrs[i], Marshal.SizeOf(typeof(WaveHdr)));
-      waveInAddBuffer(h, ref hdrs[i], Marshal.SizeOf(typeof(WaveHdr))); }
-    waveInStart(h);
+      CheckWave(waveInPrepareHeader(h, ref hdrs[i], Marshal.SizeOf(typeof(WaveHdr))), "Prepare");
+      CheckWave(waveInAddBuffer(h, ref hdrs[i], Marshal.SizeOf(typeof(WaveHdr))), "Queue"); }
+    CheckWave(waveInStart(h), "Start");
     Console.Error.WriteLine("state recognizer=pcm-capture culture=en device=default");
     Console.Error.WriteLine("ready"); Console.Error.Flush();
     var outStream = Console.OpenStandardOutput();
     int lastLevel=-1;
+    var watchdog = System.Diagnostics.Stopwatch.StartNew();
+    int cursor=0;
     while (true) {
       bool any=false;
-      for (int i=0;i<N;i++) if ((hdrs[i].flags & 1) != 0) { // WHDR_DONE
+      while ((Thread.VolatileRead(ref hdrs[cursor].flags) & 1) != 0) {
+        int i=cursor; cursor=(cursor+1)%N; // WHDR_DONE
         any=true; int n=hdrs[i].recorded;
         if (n>0){ var b=new byte[n]; Marshal.Copy(bufs[i],b,0,n);
           outStream.Write(b,0,n); outStream.Flush();
@@ -86,19 +101,26 @@ class NimbusVoice {
           int level=(int)Math.Min(100, Math.Sqrt(sum/(n/2))/60);
           if (Math.Abs(level-lastLevel)>=2){lastLevel=level;
             Console.Error.WriteLine("level "+level); Console.Error.Flush();} }
-        hdrs[i].flags=0; hdrs[i].recorded=0;
-        waveInAddBuffer(h, ref hdrs[i], Marshal.SizeOf(typeof(WaveHdr))); }
-      if (!any) Thread.Sleep(5);
+        hdrs[i].flags &= ~1; // Preserve WHDR_PREPARED when requeuing.
+         hdrs[i].recorded=0;
+        CheckWave(waveInAddBuffer(h, ref hdrs[i], Marshal.SizeOf(typeof(WaveHdr))), "Queue"); }
+      if (any) watchdog.Restart();
+      else if (watchdog.ElapsedMilliseconds > 3500)
+        throw new InvalidOperationException("No audio frames from Windows. Check the input device.");
+      else Thread.Sleep(4);
+    }
+    } catch (Exception e) {
+      Console.Error.WriteLine("error "+e.Message);
+      // Keep the headers pinned until this dedicated capture process exits.
+      GC.KeepAlive(pin);
+      return 2;
     }
   }
 
   static void Main(string[] args) {
+    if (args.Length>0 && args[0]=="--draft") { Environment.ExitCode=DraftEditor.Run(); return; }
     if (args.Length>0 && args[0]=="--pcm") { Environment.ExitCode=PcmMain(); return; }
-    if (args.Length>1 && args[0]=="--speak") {
-      using (var synth=new SpeechSynthesizer()) {
-        try { synth.SelectVoiceByHints(VoiceGender.Female); } catch {}
-        synth.Rate=1; synth.Speak(args[1]); }
-      return; }
+    if (args.Length>0) return;
     Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) {
       AutoFlush = true });
     try {
@@ -144,4 +166,3 @@ class NimbusVoice {
     }
   }
 }
-

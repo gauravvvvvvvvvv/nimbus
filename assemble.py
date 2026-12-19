@@ -20,23 +20,11 @@ shutil.copytree("brainlib",py/"Lib/site-packages",dirs_exist_ok=True)
 shutil.copytree("brain/freefall",py/"Lib/site-packages/freefall",dirs_exist_ok=True)
 (root/"bin").mkdir(exist_ok=True)
 shutil.copy("repo/clients/target/release/freefall-windows.exe",root/"bin")
-shutil.copytree("shell/src-tauri/agent",root/"agent",dirs_exist_ok=True)
-for name in ("muse_agent.py","relay_agent.py","e2e.py","permissions.py","live_local.py","stt_local.py"):
- shutil.copy("agent/"+name,root/"agent")
- shutil.copy("agent/"+name,"shell/src-tauri/agent")
-shutil.copy("shell/src-tauri/target/release/freefall-windows-shell.exe",root/"Nimbus.exe")
-shutil.copy("repo/LICENSE",root/"LICENSE.txt")
-if not Path("agent/vendor/websockets").exists():
-    _sp.run([sys.executable,"-m","pip","install","--target","agent/vendor","websockets==15.0.1"],check=True)
-shutil.copytree("agent/vendor","shell/src-tauri/agent/vendor",dirs_exist_ok=True)
-with zipfile.ZipFile("Muse.pyz","w",zipfile.ZIP_DEFLATED) as z:
- z.write("agent/muse_console.py","__main__.py")
- z.write("agent/e2e.py","e2e.py")
- vendor=Path("agent/vendor")
- for f in vendor.rglob("*"):
-  if f.is_file() and (f.suffix==".py" or "LICENSE" in f.name):
-   z.write(f,str(f.relative_to(vendor)))
-
+for folder in ["agent","providers"]:
+ (root/folder).mkdir(exist_ok=True)
+ for f in Path(folder).glob("*.py"):
+  if not f.name.startswith("test"):shutil.copy(f,root/folder)
+shutil.copy("LICENSE",root/"LICENSE.txt")
 # Microphone helper: compile System.Speech helper, fail loudly if missing.
 import subprocess, glob
 csc = sorted(glob.glob(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"))
@@ -47,9 +35,14 @@ if not speech:
     raise SystemExit("System.Speech.dll not found: install .NET Framework 4.x / Speech runtime")
 subprocess.run([csc[0],"/nologo","/target:exe",
   "/reference:"+speech[-1],
-  "/out:"+str(root/"agent"/"NimbusVoice.exe"),str(Path("voice")/"NimbusVoice.cs")],check=True)
-for dest in ("shell/src-tauri/agent/NimbusVoice.exe",
-             str(root/"bin"/"NimbusVoice.exe"),
-             str(root/"NimbusVoice.exe")):
-    shutil.copy(root/"agent"/"NimbusVoice.exe",dest)
-print("NimbusVoice.exe built -> agent/, bin/, app root, shell agent/")
+  *["/reference:"+sorted(glob.glob(r"C:\Windows\Microsoft.NET\assembly\GAC_MSIL\%s\*\%s.dll"%(lib,lib)))[-1] for lib in ("UIAutomationClient","UIAutomationTypes","WindowsBase")],
+  "/out:"+str(root/"bin"/"NimbusVoice.exe"),str(Path("voice")/"DraftEditor.cs"),str(Path("voice")/"NimbusVoice.cs")],check=True)
+subprocess.run([csc[0],"/nologo","/target:winexe","/reference:System.Drawing.dll","/reference:System.Windows.Forms.dll","/out:"+str(root/"bin"/"NimbusCursor.exe"),str(Path("shell")/"CursorView.cs")],check=True)
+(root/"icons").mkdir(exist_ok=True)
+icon_names = ["mic","mic_off","stop","settings","close","memory","verified","palette","healing","info","dns","build","visibility","visibility_off"]
+icon_res = []
+for name in icon_names:
+    src = Path("shell")/"icons"/(name+".png")
+    shutil.copy(src, root/"icons"/(name+".png"))
+    icon_res.append("/resource:"+str(src)+","+name+".png")
+subprocess.run([csc[0],"/nologo","/target:winexe","/reference:System.Drawing.dll","/reference:System.Windows.Forms.dll","/reference:System.Web.Extensions.dll","/out:"+str(root/"Nimbus.exe"),str(Path("shell")/"NimbusNative.cs"),*icon_res],check=True)

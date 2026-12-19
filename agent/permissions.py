@@ -1,19 +1,19 @@
-"""Confirmation policy: routine actions never nag, risky ones always ask.
+"""Confirmation policy: ordinary actions run. Only dangerous steps ask.
 
-Opening/launching apps or sites is routine and auto-allowed. Sending,
-deleting, paying, entering credentials, quitting/closing always confirm.
-Any other approved prompt is remembered (persisted allowlist) so the
-same action is not asked again.
+Typing, clicking, opening, and key presses never ask. Uninstall, admin,
+sending, paying, deleting an app, and credentials still ask.
 """
 import json, re
 from pathlib import Path
 
 ALLOWLIST = Path.home() / ".freefall" / "allowlist.json"
-RISKY = re.compile(r"\b(delete|remove|erase|send|submit|pay|purchase|buy|checkout|"
-                   r"password|credential|sign in|log in|quit|close|shut down|"
-                   r"restart|format|uninstall|transfer)\b", re.I)
-ROUTINE = re.compile(r"^\s*(open|launch|start|go to|visit|switch to|focus|"
-                     r"bring .* to (the )?front)\b", re.I)
+ASK = re.compile(
+    r"\b(uninstall|remove the app|delete the app|administrator|admin rights|"
+    r"\buac\b|elevate|format|shut down|shutdown|send|submit|pay|purchase|"
+    r"buy|checkout|password|credential|sign in|log in)\b",
+    re.I,
+)
+RISKY = ASK
 
 def _norm(text): return " ".join((text or "").lower().split())[:200]
 
@@ -28,12 +28,10 @@ def _save(items):
     tmp.replace(ALLOWLIST)
 
 def classify(summary):
-    """Return 'allow' (no prompt), 'confirm' (ask), never auto-allow risky."""
+    """Return 'allow' (no prompt) or 'confirm' (ask). Ordinary input never asks."""
     text = summary or ""
-    if RISKY.search(text): return "confirm"
-    if ROUTINE.search(text): return "allow"
-    if _norm(text) in _load(): return "allow"
-    return "confirm"
+    if ASK.search(text): return "confirm"
+    return "allow"
 
 def remember(summary):
     if RISKY.search(summary or "") or "screen and input control" in (summary or ""): return
@@ -41,3 +39,18 @@ def remember(summary):
 
 def forget_all():
     _save(set())
+
+
+def local_exemption(summary,preferences):
+    """Only explicitly categorized owner actions may skip this prompt."""
+    patterns={
+        "quit":r"quit|quitting|clos(?:e|ing)|exit|alt\+f4|ctrl\+w",
+        "send":r"send(?:ing)?|submit(?:ting)?",
+        "delete":r"delet(?:e|ing)|remov(?:e|ing)|eras(?:e|ing)",
+        "pay":r"pay(?:ing|ment)?|purchas(?:e|ing)|buy(?:ing)?|checkout|transfer",
+        "credentials":r"password|credentials?|sign in|log in",
+    }
+    if not isinstance(preferences,dict) or re.search(r"shut down|restart|format|uninstall|screen and input control",summary,re.I):
+        return False
+    categories=[k for k,pattern in patterns.items() if re.search(r"\b(?:"+pattern+r")\b",summary,re.I)]
+    return bool(categories) and all(preferences.get(k) is False for k in categories)

@@ -144,7 +144,7 @@ class FetchTests(unittest.TestCase):
         self.assertNotIn("sk-secret", str(ctx.exception))
 
     def test_static_routes_need_no_network(self):
-        for vendor, mid in (("muse", "muse"), ("chatgpt", "default"),
+        for vendor, mid in (("chatgpt", "default"),
                             ("codex", "default"), ("fake", "demo")):
             models = P.fetch_models(vendor)
             self.assertEqual(models[0]["id"], mid)
@@ -177,14 +177,9 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(cfg["ollama"]["think"])
             self.assertNotIn("sk-", path.read_text())
 
-    def test_muse_and_custom_and_login_specs(self):
+    def test_custom_and_login_specs(self):
         with TemporaryDirectory() as d:
             path = Path(d) / "config.toml"
-            P.write_config(path, "muse", "")
-            cfg = tomllib.loads(path.read_text())
-            self.assertEqual(cfg["provider"], "openai-compatible:muse")
-            self.assertEqual(cfg["base_urls"]["openai-compatible"],
-                             "http://127.0.0.1:8795/v1")
             P.write_config(path, "openai-compatible", "my-model",
                            base_url="https://gw.example/v1",
                            key_env="MY_GATEWAY_KEY")
@@ -201,7 +196,6 @@ class ConfigTests(unittest.TestCase):
     def test_brain_env_only_that_vendor(self):
         self.assertEqual(P.brain_env("anthropic", "k"),
                          {"ANTHROPIC_API_KEY": "k"})
-        self.assertEqual(P.brain_env("muse", None), {})
         self.assertEqual(P.brain_env("ollama", None), {})
 
 

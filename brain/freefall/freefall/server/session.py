@@ -1339,6 +1339,7 @@ class Session:
         client acknowledgements as a model's lines; no model is called."""
         b = None
         status = "stopped"
+        fallback = False
         try:
             async with asyncio.timeout(self.cfg.max_seconds):
                 await self.fresh(allow_held=True)
@@ -1355,7 +1356,6 @@ class Session:
             failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
             self.tasks.note("instant: " + "; ".join(b.confirmed), t.id)
             if failed or len(b.timings) < len(lines):
-                self.stopped.add(t.id)
                 why = (
                     failed[0].extra.get("error")
                     if failed and failed[0].extra.get("error")
@@ -1367,8 +1367,17 @@ class Session:
                         else "stopped"
                     )
                 )
-                why = self.INSTANT_ERRORS.get(why.split(":")[0], why)
-                await self.emit("error", code="instant", message=f"“{t.title[:80]}” did not run: {why}"[:300])
+                # A bare name that is not an installed app may be a website.
+                # Drive mode stops on that refusal, so hand the same request
+                # to the planner instead of ending the task.
+                if self._missing_app(intent, why):
+                    fallback = True
+                    status = "fallback"
+                    self.tasks.note("not an installed app; continuing", t.id)
+                else:
+                    self.stopped.add(t.id)
+                    why = self.INSTANT_ERRORS.get(why.split(":")[0], why)
+                    await self.emit("error", code="instant", message=f"“{t.title[:80]}” did not run: {why}"[:300])
             else:
                 status = "done"
         except AgentActing as exc:
@@ -1394,10 +1403,46 @@ class Session:
         finally:
             if self.telemetry:
                 self._log_instant(intent.kind, status, b.timings if b else ())
+        if fallback:
+            await self._plan_missing_open(t, decider)
+            return
         self.tasks.done(t.id)
         self.current = None
         await self.publish_tasks()
         await self.label("Listening")
+
+    def _missing_app(self, intent, why):
+        """True when an instant open named something that is not installed."""
+        if getattr(intent, "kind", None) != "open":
+            return False
+        text = (getattr(intent, "text", None) or "").strip().lower()
+        if text.startswith(("http://", "https://", "mailto:")):
+            return False
+        low = (why or "").casefold()
+        return (
+            low.startswith("open_not_found")
+            or "could not locate" in low
+            or "no app or folder" in low
+            or "application or folder unavailable" in low
+        )
+
+    async def _plan_missing_open(self, t, decider=None):
+        """Continue a failed app open with the planner, which can use the browser."""
+        try:
+            self.require_key(self.cfg.provider)
+            b = self.brain(decider=decider, planning=True)
+            b.hints.append(
+                "That name is not an installed app or folder. If the user asked for a website, "
+                "open its address in the browser that is already open: write open with the https "
+                "address, or press ctrl+l, type the address, and press return. Do not open a different app."
+            )
+            await self.plan(b, t)
+        except Exception as exc:
+            await self.task_crashed(t, exc)
+            self.tasks.done(t.id)
+            self.current = None
+            await self.publish_tasks()
+            await self.label("Listening")
 
     def _log_instant(self, kind, status, timings):
         # Omit arguments, client errors and the placeholder model timestamps from raw().

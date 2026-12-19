@@ -1,50 +1,41 @@
 {
- "$schema": "https://schema.tauri.app/config/2",
- "app": {
-  "windows": [
-   {
-    "height": 224,
-    "label": "main",
-    "title": "Nimbus",
-    "width": 246,
-    "decorations": false,
-    "transparent": true,
-    "alwaysOnTop": true,
-    "resizable": false,
-    "shadow": false,
-    "visible": false,
-    "backgroundColor": "#00000000"
-   }
-  ],
-  "withGlobalTauri": true
- },
- "build": {
-  "devUrl": "http://localhost:5173",
-  "frontendDist": "../dist"
- },
- "bundle": {
-  "active": true,
-  "targets": [
-   "msi"
-  ],
-  "resources": {
-   "agent/muse_agent.py": "agent/muse_agent.py",
-   "agent/relay_agent.py": "agent/relay_agent.py",
-   "agent/login.py": "agent/login.py",
-   "agent/providers.py": "agent/providers.py",
-   "agent/e2e.py": "agent/e2e.py",
-   "agent/vendor/": "agent/vendor/",
-   "agent/live_local.py": "agent/live_local.py",
-   "agent/NimbusVoice.exe": "agent/NimbusVoice.exe",
-   "agent/permissions.py": "agent/permissions.py"
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "height": 224,
+        "label": "main",
+        "title": "Nimbus",
+        "width": 246,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "visible": false,
+        "backgroundColor": "#00000000"
+      }
+    ],
+    "withGlobalTauri": true
   },
-  "windows": {},
-  "icon": [
-   "icons/icon.ico",
-   "icons/icon.png"
-  ]
- },
- "identifier": "app.nimbus.windows",
- "productName": "Nimbus",
- "version": "0.1.0"
+  "build": {
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "msi"
+    ],
+    "resources": {},
+    "windows": {},
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  },
+  "identifier": "app.nimbus.windows",
+  "productName": "Nimbus",
+  "version": "0.1.0"
 }

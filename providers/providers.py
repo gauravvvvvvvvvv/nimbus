@@ -36,7 +36,6 @@ from typing import Any, Callable
 MAX_BYTES = 16 * 1024 * 1024  # a model list, not a download (catalog.py)
 USER_AGENT = "freefall-windows-providers/1"
 ANTHROPIC_VERSION = "2023-06-01"
-MUSE_PLANNER_BASE_URL = "http://127.0.0.1:8795/v1"  # agent/muse_agent.py
 
 # Kept in step with upstream first_model.VISION_HINTS.
 VISION_HINTS = (
@@ -59,7 +58,7 @@ class ProviderError(RuntimeError):
 class Provider:
     vendor: str                 # spec prefix, e.g. "anthropic"
     label: str
-    kind: str                   # openai_compatible|anthropic|gemini|ollama|login|muse|demo
+    kind: str                   # openai_compatible|anthropic|gemini|ollama|login|demo
     default_base_url: str = ""
     key_envs: tuple[str, ...] = ()
     auth: str = "bearer"        # bearer|x-api-key|x-goog-api-key|none|login
@@ -86,11 +85,6 @@ def _p(**kw: Any) -> Provider:
 # OpenAI-compatible entries, present because upstream supports them,
 # never preselected.
 REGISTRY: dict[str, Provider] = {p.vendor: p for p in (
-    _p(vendor="muse", label="Muse (planner, no key)", kind="muse",
-       default_base_url=MUSE_PLANNER_BASE_URL, auth="none", needs_key=False,
-       local=True,
-       note="Muse sees the frame and replies command lines via the local "
-            "planner agent; written to config as openai-compatible:muse."),
     _p(vendor="chatgpt", label="ChatGPT plan (browser login)", kind="login",
        auth="login", needs_key=False, aliases=("codex",),
        login_route="Sign in with ChatGPT in the app (providers/login.py, "
@@ -369,7 +363,6 @@ PARSERS: dict[str, Callable[[Any], list[dict[str, Any]]]] = {
 
 # Routes with no model-list endpoint: the choice is the route itself.
 STATIC_MODELS: dict[str, list[dict[str, Any]]] = {
-    "muse": [_model("muse", "Muse (planner, no key)", True, True, 0)],
     "chatgpt": [_model("default", "ChatGPT plan default (Codex login)",
                        True, True, 0)],
     "fake": [_model("demo", "Demo (offline, dry-run only)", True, True, 0)],
@@ -400,7 +393,7 @@ def fetch_models(provider: str | Provider, base_url: str | None = None,
     explicitly passes allow_custom_base=True (a gateway the user chose).
     """
     p = provider if isinstance(provider, Provider) else get_provider(provider)
-    if p.kind in ("muse", "login", "demo"):
+    if p.kind in ("login", "demo"):
         return [dict(m) for m in STATIC_MODELS[p.vendor]]
     base = check_base_url(p.vendor, base_url or p.default_base_url)
     # openai-compatible is a user-chosen endpoint by definition; every
@@ -471,8 +464,6 @@ def spec_for(provider: str | Provider, model: str) -> tuple[str, str]:
     """(brain provider spec, base_url to write or '' for the default)."""
     p = provider if isinstance(provider, Provider) else get_provider(provider)
     model = (model or "").strip()
-    if p.kind == "muse":
-        return "openai-compatible:muse", MUSE_PLANNER_BASE_URL
     if p.kind == "demo":
         return "fake:demo", ""
     if p.kind == "login":
@@ -515,8 +506,7 @@ def render_config(existing: dict[str, Any], provider: str | Provider,
             cfg["keys"] = keys
         else:
             cfg.pop("keys", None)
-    # Muse writes under openai-compatible, its brain-facing vendor.
-    base_vendor = "openai-compatible" if p.kind == "muse" else p.vendor
+    base_vendor = p.vendor
     chosen_base = base_url or route_base
     if chosen_base:
         base_urls[base_vendor] = check_base_url(base_vendor, chosen_base)
